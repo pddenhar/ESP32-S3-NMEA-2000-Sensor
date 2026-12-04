@@ -1,5 +1,6 @@
 #include "n2k_channels.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "esp_timer.h"
@@ -37,25 +38,43 @@
  * bridge publishes received values into the channel. Nothing above this table
  * needs to know which. */
 #if CONFIG_N2K_RUDDER_LOCAL
+#if CONFIG_N2K_RUDDER_LOCAL_DEMO
+/* Demo sweep: a triangle wave between the stops at a steady rate, starting
+ * from amidships towards starboard. */
+#define RUDDER_DEMO_LIMIT_DEG 35.0
+#define RUDDER_DEMO_RATE_DEG_PER_S 5.0
+#endif
+
 static bool rudder_pull(n2k_reading_t *out)
 {
 #if CONFIG_N2K_RUDDER_LOCAL_DEMO
     /* Sits here rather than in the UI so the sweep drives the transmitted PGN
      * too, which is what makes it useful for testing a plotter at the other
-     * end of the bus rather than just the layout. */
-    static float angle = 0.0f;
-    static float step = 0.5f;
-
-    angle += step;
-    if (angle >= 35.0f || angle <= -35.0f) {
-        step = -step;
+     * end of the bus rather than just the layout.
+     *
+     * Computed from the clock rather than stepped on each call: every reader --
+     * the transmitter, and the UI on a display build -- then sees the same
+     * angle at the same moment, and the speed does not depend on how many of
+     * them there are or how often they ask. It also keeps the values off fixed
+     * half-degree points, which round unevenly to the gauge's whole degrees
+     * once they have been through PGN 127245's 0.0001 rad resolution. */
+    const int64_t now_us = esp_timer_get_time();
+    const double cycle_deg = 4.0 * RUDDER_DEMO_LIMIT_DEG;
+    const double phase = fmod((double)now_us / 1e6 * RUDDER_DEMO_RATE_DEG_PER_S, cycle_deg);
+    double angle;
+    if (phase <= RUDDER_DEMO_LIMIT_DEG) {
+        angle = phase;
+    } else if (phase <= 3.0 * RUDDER_DEMO_LIMIT_DEG) {
+        angle = 2.0 * RUDDER_DEMO_LIMIT_DEG - phase;
+    } else {
+        angle = phase - cycle_deg;
     }
 
     out->valid = true;
-    out->value = angle;
+    out->value = (float)angle;
     out->qualifier = 0;
     out->source_address = N2K_SOURCE_LOCAL;
-    out->timestamp_us = esp_timer_get_time();
+    out->timestamp_us = now_us;
     return true;
 #else
     rudder_sensor_reading_t reading;
