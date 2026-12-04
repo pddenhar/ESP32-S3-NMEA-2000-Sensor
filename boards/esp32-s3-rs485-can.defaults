@@ -1,0 +1,26 @@
+# Waveshare ESP32-S3-RS485-CAN
+#
+# A headless rudder sensor: measures an RF300 (or compatible) on the isolated
+# RS485 terminal and transmits PGN 127245 on the isolated CAN terminal. Applied
+# on top of sdkconfig.defaults.
+#
+# Pins from Waveshare's pinout: CAN TX 15, RX 16; RS485 TX 17, RX 18, EN 21.
+# Both terminals have a 120 ohm terminator that is off unless jumpered.
+
+# ---- NMEA 2000 role (main/Kconfig.projbuild) --------------------------------
+CONFIG_APP_DISPLAY=n
+CONFIG_N2K_DEVICE_RUDDER_SENSOR=y
+CONFIG_N2K_CAN_TX_GPIO=15
+CONFIG_N2K_CAN_RX_GPIO=16
+
+CONFIG_N2K_RUDDER_LOCAL=y
+CONFIG_N2K_RUDDER_CAPTURE_GPIO=18
+CONFIG_N2K_RUDDER_RS485_TX_GPIO=17
+# The transceiver's direction is switched by this pin rather than
+# automatically, so it is driven low to keep the transceiver receiving.
+CONFIG_N2K_RUDDER_RS485_DE_GPIO=21
+
+# ---- Memory -----------------------------------------------------------------
+# The ESP32-S3R8 has 8MB of octal PSRAM, but nothing here needs it; leaving it
+# off saves boot time and keeps every allocation in internal RAM.
+CONFIG_SPIRAM=n

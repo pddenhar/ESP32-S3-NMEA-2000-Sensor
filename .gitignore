@@ -4,6 +4,8 @@
 **/managed_components/
 sdkconfig
 sdkconfig.old
+# Per-board configs generated from boards/*.defaults (see CMakeLists.txt)
+sdkconfig.esp32-*
 sdkconfig.temp
 sdkconfig.rename
 GEMINI.md

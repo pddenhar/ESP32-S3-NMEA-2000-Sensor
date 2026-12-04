@@ -10,22 +10,24 @@ extern "C" {
 #endif
 
 /**
- * NMEA 2000 interface: rudder angle out, bus data in.
+ * NMEA 2000 interface: locally measured channels out, bus data in.
  *
  * Owns a background task that runs the NMEA2000 protocol stack on the CAN
- * (TWAI) port and transmits PGN 127245 (Rudder) every 100 ms. The task also
- * services the stack continuously, which is what performs ISO address claiming
- * and answers ISO requests for product information -- the obligations a device
- * has to meet before it can share a bus with other equipment.
+ * (TWAI) port. The task services the stack continuously, which is what performs
+ * ISO address claiming and answers ISO requests for product information -- the
+ * obligations a device has to meet before it can share a bus with other
+ * equipment. How the device identifies itself is a build option (menuconfig,
+ * "NMEA 2000 Device").
  *
- * Rudder values are pulled from rudder_sensor_read(). When the sensor has no
- * usable reading, the PGN is still sent, carrying the NMEA 2000 "not available"
- * value rather than a stale or zero angle, so a display shows a blank rather
- * than a rudder that appears centred.
+ * Each channel this build measures locally is transmitted at its PGN's usual
+ * rate; with CONFIG_N2K_RUDDER_LOCAL that is PGN 127245 (Rudder) every 100 ms.
+ * When a sensor has no usable reading, its PGN is still sent, carrying the
+ * NMEA 2000 "not available" value rather than a stale or zero one, so a display
+ * shows a blank rather than, say, a rudder that appears centred.
  *
- * Received PGNs of interest are decoded in the same task and published into
- * n2k_channels, which is where the UI reads them from -- see n2k_channels.h for
- * how to add another.
+ * Every other channel is received: its PGN is decoded in the same task and
+ * published into n2k_channels, which is where the UI reads it from -- see
+ * n2k_channels.h for how to add another.
  */
 esp_err_t n2k_bridge_start(void);
 

@@ -171,6 +171,27 @@ esp_err_t rudder_sensor_init(const rudder_sensor_config_t *config)
         }
     }
 
+    /* A transceiver with a GPIO-switched direction is held in receive. Driven,
+     * unlike the DI pull-up above: this pin is known to be an input of the
+     * transceiver, and an enable left floating could turn its driver on. The
+     * level is latched before the pin becomes an output so it never drives
+     * high in between. */
+    if (ctx->cfg.rs485_de_gpio >= 0) {
+        gpio_set_level(ctx->cfg.rs485_de_gpio, 0);
+        const gpio_config_t de_conf = {
+            .mode = GPIO_MODE_OUTPUT,
+            .pin_bit_mask = 1ULL << ctx->cfg.rs485_de_gpio,
+        };
+        ret = gpio_config(&de_conf);
+        if (ret == ESP_OK) {
+            ret = gpio_set_level(ctx->cfg.rs485_de_gpio, 0);
+        }
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "RS485 DE pin config failed: %s", esp_err_to_name(ret));
+            goto fail;
+        }
+    }
+
     const mcpwm_capture_timer_config_t timer_conf = {
         .group_id = ctx->cfg.mcpwm_group_id,
         .clk_src = MCPWM_CAPTURE_CLK_SRC_DEFAULT,
@@ -267,6 +288,9 @@ fail:
     if (ctx->cfg.rs485_tx_idle_gpio >= 0) {
         gpio_reset_pin(ctx->cfg.rs485_tx_idle_gpio);
     }
+    if (ctx->cfg.rs485_de_gpio >= 0) {
+        gpio_reset_pin(ctx->cfg.rs485_de_gpio);
+    }
     free(ctx);
     return ret;
 }
@@ -340,6 +364,9 @@ esp_err_t rudder_sensor_deinit(void)
     ESP_ERROR_CHECK_WITHOUT_ABORT(mcpwm_del_capture_timer(ctx->cap_timer));
     if (ctx->cfg.rs485_tx_idle_gpio >= 0) {
         gpio_reset_pin(ctx->cfg.rs485_tx_idle_gpio);
+    }
+    if (ctx->cfg.rs485_de_gpio >= 0) {
+        gpio_reset_pin(ctx->cfg.rs485_de_gpio);
     }
     gpio_reset_pin(ctx->cfg.gpio_num);
 

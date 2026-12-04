@@ -34,11 +34,11 @@ extern "C" {
 
 typedef struct {
     /**
-     * GPIO carrying the squared-up signal.
-     *
-     * On the Waveshare ESP32-S3-Touch-LCD-4.3B this is the RS485 receiver
-     * output. The RGB panel, touch I2C, CAN and TF card leave almost no free
-     * pins, so the RS485 port is repurposed as the sensor input.
+     * GPIO carrying the squared-up signal: the RS485 receiver output (RO) on
+     * the boards this has been used with, the transceiver acting as a
+     * differential comparator. On the Waveshare ESP32-S3-Touch-LCD-4.3B the
+     * RGB panel, touch I2C, CAN and TF card leave almost no free pins, so the
+     * RS485 port is the only practical input anyway.
      */
     int gpio_num;
 
@@ -52,6 +52,13 @@ typedef struct {
      * not behind an RS485 transceiver.
      */
     int rs485_tx_idle_gpio;
+
+    /**
+     * Transceiver direction pin (DE, usually tied to /RE), driven low to hold
+     * the transceiver in receive. For boards whose RS485 direction is switched
+     * by a GPIO rather than automatically from DI. -1 when there is none.
+     */
+    int rs485_de_gpio;
 
     int mcpwm_group_id;
 
@@ -84,12 +91,16 @@ typedef struct {
 
 #define RUDDER_SENSOR_CENTER_HZ 3400.0f /* Simrad RF300 */
 
-/** Defaults for an RF300 on the 4.3B's RS485 port. */
+/**
+ * Defaults for an RF300 on the 4.3B's RS485 port. On other boards the caller
+ * overrides the pins; the application takes them from menuconfig.
+ */
 #define RUDDER_SENSOR_DEFAULT_CONFIG()          \
     (rudder_sensor_config_t)                    \
     {                                           \
         .gpio_num = 43,                         \
         .rs485_tx_idle_gpio = 44,               \
+        .rs485_de_gpio = -1,                    \
         .mcpwm_group_id = 0,                    \
         .prescale = 1,                          \
         .center_hz = RUDDER_SENSOR_CENTER_HZ,   \

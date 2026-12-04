@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "ui_heading_gauge.h"
+#include "ui_theme.h"
 
 /* A full circle with the eight cardinal and intercardinal points labelled.
  * LVGL spreads the ticks across both ends of the range, so the 360 deg tick
@@ -62,7 +63,7 @@ static void update_readout(ui_heading_gauge_t *gauge)
         lv_obj_set_style_text_color(gauge->value_label, COLOR_DIM, 0);
         lv_label_set_text(gauge->ref_label, "NO DATA");
         lv_obj_set_style_text_color(gauge->ref_label, COLOR_DIM, 0);
-        lv_obj_set_style_line_color(gauge->needle, COLOR_DIM, 0);
+        lv_obj_set_style_line_color(gauge->needle, UI_COLOR_NEEDLE_NO_DATA, 0);
         lv_scale_set_line_needle_value(gauge->scale, gauge->needle, -20, 0);
         return;
     }

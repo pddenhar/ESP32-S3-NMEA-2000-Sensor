@@ -30,3 +30,8 @@
 #define UI_COLOR_OK        lv_color_hex(0x30B050)
 #define UI_COLOR_WARN      lv_color_hex(0xE0A030)
 #define UI_COLOR_BAD       lv_color_hex(0xE03030)
+
+/* Needle of a gauge with no data: very dark grey, barely above the panel, so
+ * a parked needle reads as "off" rather than as a reading -- a dim but visible
+ * needle at a rudder's centre looks too much like a centred rudder. */
+#define UI_COLOR_NEEDLE_NO_DATA lv_color_hex(0x3A3F46)

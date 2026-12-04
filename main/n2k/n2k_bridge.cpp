@@ -10,6 +10,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 
 extern "C" {
 #include "n2k_channels.h"
@@ -17,11 +18,24 @@ extern "C" {
 
 static const char *TAG = "n2k";
 
-/* CAN pins on the Waveshare ESP32-S3-Touch-LCD-4.3B. */
-#define N2K_CAN_TX_GPIO GPIO_NUM_15
-#define N2K_CAN_RX_GPIO GPIO_NUM_16
+/* CAN pins, per board (menuconfig, "NMEA 2000 Device"). */
+#define N2K_CAN_TX_GPIO ((gpio_num_t)CONFIG_N2K_CAN_TX_GPIO)
+#define N2K_CAN_RX_GPIO ((gpio_num_t)CONFIG_N2K_CAN_RX_GPIO)
 
-#define N2K_RUDDER_INSTANCE 0
+/* What this build listens for. Received values exist to be displayed, so a
+ * headless build decodes nothing; and a channel measured here is never taken
+ * from the bus. */
+#define N2K_RX_DISPLAY_DATA CONFIG_APP_DISPLAY
+#define N2K_RX_RUDDER (CONFIG_APP_DISPLAY && !CONFIG_N2K_RUDDER_LOCAL)
+
+/* Instance transmitted when the rudder is local, listened for otherwise. */
+#define N2K_RUDDER_INSTANCE CONFIG_N2K_RUDDER_INSTANCE
+
+#if CONFIG_N2K_RUDDER_LOCAL
+#define N2K_RUDDER_SOURCE_STR "measured locally"
+#else
+#define N2K_RUDDER_SOURCE_STR "received from bus"
+#endif
 
 /* Which engine's parameters to display. 0 is a single or port engine. */
 #define N2K_ENGINE_INSTANCE 0
@@ -48,25 +62,46 @@ static const char *TAG = "n2k";
 /* Core 0: the LVGL port task is pinned to core 1 (CONFIG_LVGL_PORT_TASK_CORE). */
 #define N2K_TASK_CORE 0
 
-/* NMEA 2000 device identity.
+/* NMEA 2000 device identity, chosen per build in menuconfig ("NMEA 2000
+ * Device"): a display that shows bus data, or a rudder sensor that publishes
+ * PGN 127245.
  *
- * TODO: verify the class/function pair against the NMEA 2000 "class & function
- * codes" document. 40/155 is the widely used pairing for a rudder sensor, but
- * the library ships only a link to the PDF, not the table itself.
+ * TODO: verify the class/function pairs against the NMEA 2000 "class & function
+ * codes" document. 120/130 (Display/Display) and 40/155 (Steering and Control
+ * Surfaces/Rudder) are the widely used pairings, but the library ships only a
+ * link to the PDF, not the table itself.
  *
  * The manufacturer code is the one the library's own examples use for devices
  * without a registered code. A shipping product needs a real code issued by the
  * NMEA -- this value is fine on a test bench and not fine on a customer's boat. */
-#define N2K_DEVICE_CLASS 40     /* Steering and Control Surfaces */
-#define N2K_DEVICE_FUNCTION 155 /* Rudder */
+#define N2K_DEVICE_CLASS CONFIG_N2K_DEVICE_CLASS
+#define N2K_DEVICE_FUNCTION CONFIG_N2K_DEVICE_FUNCTION
+#define N2K_MODEL_ID CONFIG_N2K_MODEL_ID
 #define N2K_MANUFACTURER_CODE 2046
 #define N2K_PRODUCT_CODE 100
 #define N2K_PREFERRED_ADDRESS 25
 
 /* Declaring what we transmit and receive lets other devices discover this
- * node's interface without having to observe traffic. */
-static const unsigned long kTransmitMessages[] = {127245UL, 0};
-static const unsigned long kReceiveMessages[] = {127250UL, 127488UL, 127489UL, 0};
+ * node's interface without having to observe traffic. A PGN is in one list or
+ * the other depending on whether this build measures it or reads it from the
+ * bus; each list ends in 0. */
+static const unsigned long kTransmitMessages[] = {
+#if CONFIG_N2K_RUDDER_LOCAL
+    127245UL,
+#endif
+    0,
+};
+static const unsigned long kReceiveMessages[] = {
+#if N2K_RX_RUDDER
+    127245UL,
+#endif
+#if N2K_RX_DISPLAY_DATA
+    127250UL,
+    127488UL,
+    127489UL,
+#endif
+    0,
+};
 
 /* The library keeps the address-claim state protected, since it is only
  * meaningful to the code servicing the stack. This node does service the stack,
@@ -104,7 +139,41 @@ static unsigned long unique_number_from_mac(void)
     return id & 0x1FFFFFUL;
 }
 
-/* Called from ParseMessages() for every message that arrives, in the N2K task. */
+/* The handlers below are called from ParseMessages(), in the N2K task. */
+
+#if N2K_RX_RUDDER
+static void handle_rudder(const tN2kMsg &msg)
+{
+    double position_rad = N2kDoubleNA;
+    unsigned char instance = 0;
+    tN2kRudderDirectionOrder order = N2kRDO_NoDirectionOrder;
+    double angle_order_rad = N2kDoubleNA;
+
+    if (!ParseN2kRudder(msg, position_rad, instance, order, angle_order_rad)) {
+        return;
+    }
+
+    /* An autopilot can send its commanded angle in the same PGN with the
+     * position marked not available; only a measured position is shown. A
+     * not-available position from a sensor is likewise normal traffic -- the
+     * reading goes stale and the gauge blanks. */
+    if (instance != N2K_RUDDER_INSTANCE || N2kIsNA(position_rad)) {
+        return;
+    }
+
+    /* Converted with no change of sign, matching what this firmware sends when
+     * it is the sensor: negative is port. A sensor that disagrees shows here
+     * as a gauge that moves the wrong way. */
+    n2k_reading_t reading = {};
+    reading.valid = true;
+    reading.value = (float)RadToDeg(position_rad);
+    reading.source_address = msg.Source;
+    reading.timestamp_us = esp_timer_get_time();
+    n2k_channels_publish(N2K_CH_RUDDER, &reading);
+}
+#endif
+
+#if N2K_RX_DISPLAY_DATA
 static void handle_heading(const tN2kMsg &msg)
 {
     unsigned char sid = 0;
@@ -218,6 +287,7 @@ static void handle_engine_dynamic(const tN2kMsg &msg)
         n2k_channels_publish(N2K_CH_ENGINE_OIL_PRESSURE, &reading);
     }
 }
+#endif /* N2K_RX_DISPLAY_DATA */
 
 static void n2k_msg_handler(const tN2kMsg &msg)
 {
@@ -230,6 +300,12 @@ static void n2k_msg_handler(const tN2kMsg &msg)
     portEXIT_CRITICAL(&s_state_lock);
 
     switch (msg.PGN) {
+#if N2K_RX_RUDDER
+    case 127245UL:
+        handle_rudder(msg);
+        break;
+#endif
+#if N2K_RX_DISPLAY_DATA
     case 127250UL:
         handle_heading(msg);
         break;
@@ -239,6 +315,7 @@ static void n2k_msg_handler(const tN2kMsg &msg)
     case 127489UL:
         handle_engine_dynamic(msg);
         break;
+#endif
     default:
         break;
     }
@@ -317,12 +394,56 @@ static void status_update(void)
     }
 }
 
+/* --------------------------------------------------------------------------
+ * Transmitted PGNs: one per locally measured channel in this build
+ * ------------------------------------------------------------------------ */
+
+#if CONFIG_N2K_RUDDER_LOCAL
+static void send_rudder(void)
+{
+    /* Read through the channel rather than the sensor directly, so what goes
+     * on the wire and what appears on the gauge are the same value from the
+     * same conversion. */
+    n2k_reading_t reading;
+    /* N2kDoubleNA is NMEA 2000's "not available". Sending it keeps the PGN
+     * cadence steady while telling listeners the reading is absent, which is
+     * what makes a display blank the field instead of showing a rudder that
+     * looks centred. */
+    double position_rad = N2kDoubleNA;
+    if (n2k_channels_read(N2K_CH_RUDDER, &reading) == ESP_OK && reading.valid) {
+        position_rad = DegToRad(reading.value);
+    }
+
+    tN2kMsg msg;
+    SetN2kRudder(msg, position_rad, N2K_RUDDER_INSTANCE);
+    s_nmea2000.SendMsg(msg);
+}
+#endif
+
+typedef struct {
+    void (*send)(void);
+    uint32_t period_ms;
+} n2k_transmitter_t;
+
+/* Ends with a NULL entry, which also keeps the array non-empty in a build
+ * that measures nothing locally. Loops stop at it rather than at a count, so
+ * an empty table needs no special case. */
+static const n2k_transmitter_t kTransmitters[] = {
+#if CONFIG_N2K_RUDDER_LOCAL
+    {send_rudder, N2K_RUDDER_PERIOD_MS},
+#endif
+    {nullptr, 0},
+};
+
 static void n2k_task(void *arg)
 {
     (void)arg;
 
-    TickType_t last_send = xTaskGetTickCount();
-    TickType_t last_status = last_send;
+    TickType_t last_status = xTaskGetTickCount();
+    TickType_t last_send[sizeof(kTransmitters) / sizeof(kTransmitters[0])];
+    for (size_t i = 0; kTransmitters[i].send != nullptr; i++) {
+        last_send[i] = last_status;
+    }
 
     for (;;) {
         /* Runs address claiming and answers ISO requests. Must be called often. */
@@ -333,35 +454,23 @@ static void n2k_task(void *arg)
             status_update();
         }
 
-        if ((xTaskGetTickCount() - last_send) >= pdMS_TO_TICKS(N2K_RUDDER_PERIOD_MS)) {
+        for (size_t i = 0; kTransmitters[i].send != nullptr; i++) {
+            const TickType_t period = pdMS_TO_TICKS(kTransmitters[i].period_ms);
+            if ((xTaskGetTickCount() - last_send[i]) < period) {
+                continue;
+            }
             /* Advance by exactly one period so the cadence does not drift with
              * the service loop. If the task was starved for longer than that,
              * resynchronise instead of catching up: the missed messages carry
-             * angles that are already stale, and sending them back to back at
+             * values that are already stale, and sending them back to back at
              * the service rate would put a burst on the bus in place of a
-             * steady 10 Hz. */
+             * steady rate. */
             const TickType_t now = xTaskGetTickCount();
-            last_send += pdMS_TO_TICKS(N2K_RUDDER_PERIOD_MS);
-            if ((now - last_send) >= pdMS_TO_TICKS(N2K_RUDDER_PERIOD_MS)) {
-                last_send = now;
+            last_send[i] += period;
+            if ((now - last_send[i]) >= period) {
+                last_send[i] = now;
             }
-
-            /* Read through the channel rather than the sensor directly, so what
-             * goes on the wire and what appears on the gauge are the same value
-             * from the same conversion. */
-            n2k_reading_t reading;
-            /* N2kDoubleNA is NMEA 2000's "not available". Sending it keeps the
-             * PGN cadence steady while telling listeners the reading is absent,
-             * which is what makes a display blank the field instead of showing
-             * a rudder that looks centred. */
-            double position_rad = N2kDoubleNA;
-            if (n2k_channels_read(N2K_CH_RUDDER, &reading) == ESP_OK && reading.valid) {
-                position_rad = DegToRad(reading.value);
-            }
-
-            tN2kMsg msg;
-            SetN2kRudder(msg, position_rad, N2K_RUDDER_INSTANCE);
-            s_nmea2000.SendMsg(msg);
+            kTransmitters[i].send();
         }
 
         vTaskDelay(pdMS_TO_TICKS(N2K_SERVICE_PERIOD_MS));
@@ -379,7 +488,7 @@ extern "C" esp_err_t n2k_bridge_start(void)
 
     s_nmea2000.SetProductInformation(s_serial,
                                      N2K_PRODUCT_CODE,
-                                     "Rudder Bridge",
+                                     N2K_MODEL_ID,
                                      "1.0.0",
                                      "1.0.0");
     s_nmea2000.SetDeviceInformation(unique_number,
@@ -421,8 +530,10 @@ extern "C" esp_err_t n2k_bridge_start(void)
         return ESP_ERR_NO_MEM;
     }
 
-    ESP_LOGI(TAG, "NMEA 2000 started: TX=GPIO%d RX=GPIO%d, unique number %lu, PGN 127245 every %d ms",
-             (int)N2K_CAN_TX_GPIO, (int)N2K_CAN_RX_GPIO, unique_number, N2K_RUDDER_PERIOD_MS);
+    ESP_LOGI(TAG, "NMEA 2000 started: TX=GPIO%d RX=GPIO%d, unique number %lu, \"%s\" (class %d, function %d), rudder %s",
+             (int)N2K_CAN_TX_GPIO, (int)N2K_CAN_RX_GPIO, unique_number, N2K_MODEL_ID,
+             N2K_DEVICE_CLASS, N2K_DEVICE_FUNCTION,
+             N2K_RUDDER_SOURCE_STR);
     return ESP_OK;
 }
 

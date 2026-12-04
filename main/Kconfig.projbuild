@@ -1,0 +1,141 @@
+menu "NMEA 2000 Device"
+
+    # Each hardware build of this firmware picks its role here, normally from
+    # its board profile (boards/<board>.defaults, selected with -DBOARD=...):
+    # whether it has a display, what it says it is on the bus, which of its
+    # channels are measured locally rather than received, and which pins it
+    # uses. A channel that is not local is read from the bus like any other.
+
+    config APP_DISPLAY
+        bool "Touch display (Waveshare ESP32-S3-Touch-LCD-4.3B)"
+        default y
+        help
+            Build the LCD, touch and LVGL gauge UI. Without it the device is
+            headless: it measures its local channels and transmits them, and
+            does not listen for anything on the bus beyond what the NMEA 2000
+            protocol itself requires.
+
+            The panel's own pins are fixed by the board support component
+            (components/waveshare_esp32_s3_touch_lcd_4_3), so this option
+            only makes sense on that board.
+
+    choice N2K_DEVICE_IDENTITY
+        prompt "Device identity"
+        default N2K_DEVICE_DISPLAY if APP_DISPLAY
+        default N2K_DEVICE_RUDDER_SENSOR
+        help
+            What this node reports itself as in its ISO address claim and
+            product information. Other equipment uses this to list and group
+            the devices on the network, so it should describe the device's
+            primary job rather than everything it can do.
+
+        config N2K_DEVICE_DISPLAY
+            bool "Display (class 120, function 130)"
+            depends on APP_DISPLAY
+            help
+                A panel that shows data received from the bus.
+
+        config N2K_DEVICE_RUDDER_SENSOR
+            bool "Rudder sensor (class 40, function 155)"
+            help
+                A rudder angle sensor that publishes PGN 127245. Normally
+                chosen together with N2K_RUDDER_LOCAL.
+    endchoice
+
+    config N2K_DEVICE_CLASS
+        int
+        default 120 if N2K_DEVICE_DISPLAY
+        default 40 if N2K_DEVICE_RUDDER_SENSOR
+
+    config N2K_DEVICE_FUNCTION
+        int
+        default 130 if N2K_DEVICE_DISPLAY
+        default 155 if N2K_DEVICE_RUDDER_SENSOR
+
+    config N2K_MODEL_ID
+        string "Model ID"
+        default "N2K Display" if N2K_DEVICE_DISPLAY
+        default "Rudder Bridge" if N2K_DEVICE_RUDDER_SENSOR
+        help
+            Product name sent in the product information (PGN 126996), which
+            is what a plotter shows in its device list.
+
+    menu "CAN (NMEA 2000) pins"
+
+        config N2K_CAN_TX_GPIO
+            int "CAN TX GPIO"
+            range 0 48
+            default 15
+            help
+                ESP32 TWAI TX, wired to the CAN transceiver's TXD.
+
+        config N2K_CAN_RX_GPIO
+            int "CAN RX GPIO"
+            range 0 48
+            default 16
+            help
+                ESP32 TWAI RX, wired to the CAN transceiver's RXD.
+
+    endmenu
+
+    menu "Local sensors"
+
+        config N2K_RUDDER_LOCAL
+            bool "Rudder angle measured by this device"
+            default n
+            help
+                Build the frequency-input rudder sensor driver (Simrad RF300
+                and compatibles) and transmit its reading as PGN 127245.
+
+                When disabled, the rudder channel is received from the bus
+                instead, and the capture pins are left free.
+
+        config N2K_RUDDER_LOCAL_DEMO
+            bool "Sweep a simulated rudder angle instead of reading the sensor"
+            depends on N2K_RUDDER_LOCAL
+            default n
+            help
+                Drives the rudder channel from a canned animation, for checking
+                the panel and a plotter at the other end of the bus without the
+                feedback unit connected. The sweep is transmitted too.
+
+        config N2K_RUDDER_CAPTURE_GPIO
+            int "Rudder signal GPIO (RS485 RO)"
+            depends on N2K_RUDDER_LOCAL
+            range 0 48
+            default 43
+            help
+                Input carrying the squared-up sensor signal: the RS485
+                transceiver's receiver output.
+
+        config N2K_RUDDER_RS485_TX_GPIO
+            int "RS485 TX GPIO (DI), -1 for none"
+            depends on N2K_RUDDER_LOCAL
+            range -1 48
+            default 44
+            help
+                The transceiver's driver input. Pulled high, not driven, so
+                that a transceiver which switches direction automatically from
+                DI keeps its driver off.
+
+        config N2K_RUDDER_RS485_DE_GPIO
+            int "RS485 direction GPIO (DE), -1 for none"
+            depends on N2K_RUDDER_LOCAL
+            range -1 48
+            default -1
+            help
+                Driven low to hold a GPIO-switched transceiver in receive.
+                -1 for a transceiver that switches direction by itself.
+
+    endmenu
+
+    config N2K_RUDDER_INSTANCE
+        int "Rudder instance"
+        range 0 252
+        default 0
+        help
+            Instance sent with PGN 127245 when the rudder is local, or the
+            instance listened for when it is received. 0 is a single or port
+            rudder.
+
+endmenu

@@ -70,7 +70,7 @@ static void update_readout(ui_dial_gauge_t *gauge)
     if (!gauge->valid) {
         lv_label_set_text(gauge->value_label, "--");
         lv_obj_set_style_text_color(gauge->value_label, UI_COLOR_DIM, 0);
-        lv_obj_set_style_line_color(gauge->needle, UI_COLOR_DIM, 0);
+        lv_obj_set_style_line_color(gauge->needle, UI_COLOR_NEEDLE_NO_DATA, 0);
         lv_scale_set_line_needle_value(gauge->scale, gauge->needle, -20, gauge->spec->min);
         return;
     }

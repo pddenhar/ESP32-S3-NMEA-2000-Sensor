@@ -1,24 +1,24 @@
 #include "n2k_channels.h"
-#include "rudder_sensor.h"
 
 #include <string.h>
 
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "sdkconfig.h"
 
-/* Set to 1 to sweep the rudder channel from a canned animation instead of the
- * sensor, for checking the panel without the rudder feedback unit connected.
- * It sits here rather than in the UI so the sweep drives the transmitted PGN
- * too, which is what makes it useful for testing a plotter at the other end of
- * the bus rather than just the layout. */
-#define N2K_CH_RUDDER_DEMO 0
+#if CONFIG_N2K_RUDDER_LOCAL
+#include "rudder_sensor.h"
+#endif
 
 /* PGN 127250 is normally transmitted at 10 Hz, so three seconds of silence
  * means the compass has stopped rather than that we missed a message. */
 #define N2K_HEADING_TIMEOUT_MS 3000
 
-/* The rudder driver applies its own, much tighter, timeout before it reports a
- * reading as invalid; this is a backstop for the value having been fetched. */
+/* PGN 127245 is normally transmitted at 10 Hz. When the rudder is measured
+ * here, the driver applies its own, much tighter, timeout before it reports a
+ * reading as invalid, and this is only a backstop for the value having been
+ * fetched; when it is received, it allows several missed messages while still
+ * blanking a stopped sender promptly. */
 #define N2K_RUDDER_TIMEOUT_MS 1000
 
 /* PGN 127489 is normally transmitted at 2 Hz. */
@@ -29,9 +29,20 @@
  * promptly -- which matters most for the reading that changes fastest. */
 #define N2K_ENGINE_RAPID_TIMEOUT_MS 1000
 
+/* Locally measured channels.
+ *
+ * Whether a channel is measured here or received is a property of the hardware
+ * the firmware is built for, chosen in menuconfig. A local channel gets a pull
+ * function that fetches from its driver; otherwise the pull stays NULL and the
+ * bridge publishes received values into the channel. Nothing above this table
+ * needs to know which. */
+#if CONFIG_N2K_RUDDER_LOCAL
 static bool rudder_pull(n2k_reading_t *out)
 {
-#if N2K_CH_RUDDER_DEMO
+#if CONFIG_N2K_RUDDER_LOCAL_DEMO
+    /* Sits here rather than in the UI so the sweep drives the transmitted PGN
+     * too, which is what makes it useful for testing a plotter at the other
+     * end of the bus rather than just the layout. */
     static float angle = 0.0f;
     static float step = 0.5f;
 
@@ -60,6 +71,10 @@ static bool rudder_pull(n2k_reading_t *out)
     return true;
 #endif
 }
+#define N2K_RUDDER_PULL rudder_pull
+#else
+#define N2K_RUDDER_PULL NULL
+#endif
 
 static const n2k_channel_desc_t s_channels[N2K_CH_COUNT] = {
     [N2K_CH_RUDDER] = {
@@ -68,7 +83,7 @@ static const n2k_channel_desc_t s_channels[N2K_CH_COUNT] = {
         .name = "Rudder Angle",
         .units = "deg",
         .timeout_ms = N2K_RUDDER_TIMEOUT_MS,
-        .pull = rudder_pull,
+        .pull = N2K_RUDDER_PULL,
     },
     [N2K_CH_HEADING] = {
         .key = "heading",

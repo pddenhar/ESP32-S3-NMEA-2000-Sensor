@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "ui_rudder_gauge.h"
+#include "ui_theme.h"
 
 /* The scale sweeps the top half of a circle: 180 deg of arc, starting on the
  * left. Six intervals between the seven labelled ticks keeps the numbers round
@@ -80,10 +81,13 @@ static void update_readout(ui_rudder_gauge_t *gauge)
     if (!gauge->valid) {
         lv_label_set_text(gauge->value_label, "--");
         lv_obj_set_style_text_color(gauge->value_label, COLOR_DIM, 0);
-        lv_obj_set_style_line_color(gauge->needle, COLOR_DIM, 0);
+        lv_label_set_text(gauge->status_label, "NO DATA");
+        lv_obj_set_style_line_color(gauge->needle, UI_COLOR_NEEDLE_NO_DATA, 0);
         lv_scale_set_line_needle_value(gauge->scale, gauge->needle, -18, 0);
         return;
     }
+
+    lv_label_set_text(gauge->status_label, "");
 
     int32_t v = gauge->value_deg;
     if (v < 0) {
@@ -163,9 +167,17 @@ void ui_rudder_gauge_create(ui_rudder_gauge_t *gauge, lv_obj_t *parent, int32_t 
     lv_obj_set_style_line_width(gauge->needle, 6, 0);
     lv_obj_set_style_line_rounded(gauge->needle, true, 0);
 
+    /* Same three lines as the heading gauge -- readout, status, title -- so the
+     * no-data state reads the same on every tile. */
     gauge->value_label = lv_label_create(gauge->cont);
     lv_obj_set_style_text_font(gauge->value_label, &lv_font_montserrat_28, 0);
-    lv_obj_align(gauge->value_label, LV_ALIGN_BOTTOM_MID, 0, -26);
+    lv_obj_align(gauge->value_label, LV_ALIGN_BOTTOM_MID, 0, -48);
+
+    gauge->status_label = lv_label_create(gauge->cont);
+    lv_obj_set_style_text_font(gauge->status_label, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(gauge->status_label, COLOR_DIM, 0);
+    lv_label_set_text(gauge->status_label, "");
+    lv_obj_align(gauge->status_label, LV_ALIGN_BOTTOM_MID, 0, -26);
 
     gauge->title_label = lv_label_create(gauge->cont);
     lv_obj_set_style_text_font(gauge->title_label, &lv_font_montserrat_14, 0);
@@ -239,8 +251,9 @@ static lv_obj_t *gauge_create(lv_obj_t *parent, int32_t size, const char *title)
         return NULL;
     }
 
-    /* +/-45 deg covers the stops of a typical rudder; the sensor's own
-     * plausible band is wider (see rudder_sensor.h) and the gauge clamps. */
+    /* +/-45 deg covers the stops of a typical rudder. A sensor can report a
+     * little beyond its stops (the local driver's plausible band is wider, see
+     * rudder_sensor.h), and the gauge clamps. */
     ui_rudder_gauge_create(gauge, parent, size, 45);
     ui_rudder_gauge_set_title(gauge, title);
     lv_obj_set_user_data(gauge->cont, gauge);

@@ -1,31 +1,110 @@
-# Waveshare ESP32-S3 Touch LCD 4.3 - Rudder Sensor to NMEA 2000
+# ESP32-S3 NMEA 2000 Display and Sensor
 
-This project measures input from a sensor and outputs it on the screen using LVGL. It also outputs the sensor value over the NMEA 2000 bus. 
+Firmware for ESP32-S3 boards on an NMEA 2000 network. One source tree builds
+for several boards: a touch display that shows bus data with LVGL, or a
+headless unit that measures a sensor and transmits it on the bus. A display
+build can measure a sensor too.
+
+---
+
+## Boards
+
+Each supported board has a profile in `boards/`, applied on top of the shared
+`sdkconfig.defaults`:
+
+| `BOARD` | Hardware | Role |
+| --- | --- | --- |
+| `esp32-s3-touch-lcd-4_3b` (default) | Waveshare ESP32-S3-Touch-LCD-4.3B | Display: rudder, heading and engine data from the bus |
+| `esp32-s3-rs485-can` | Waveshare ESP32-S3-RS485-CAN | Headless rudder sensor: RF300 in, PGN 127245 out |
+
+Pick one with `-DBOARD`, in a build directory of its own:
+
+```sh
+idf.py -B build/lcd-4_3b -DBOARD=esp32-s3-touch-lcd-4_3b build flash monitor
+idf.py -B build/rs485-can -DBOARD=esp32-s3-rs485-can build flash monitor
+```
+
+The build directory remembers its board, so later commands need only `-B`.
+Plain `idf.py build` builds the 4.3B into `build/`.
+
+Each board keeps its own `sdkconfig.<board>` in the project root, generated
+from its profile the first time it is built; switching boards never carries
+settings over from another one. A profile only seeds that file, so after
+editing a profile delete the board's `sdkconfig.<board>`, or make the same
+change with `idf.py -B <dir> menuconfig`.
+
+### Options
+
+All under **NMEA 2000 Device** in menuconfig (defined in
+`main/Kconfig.projbuild`):
+
+| Option | Effect |
+| --- | --- |
+| `APP_DISPLAY` | Build the 4.3B touch UI. Off: headless, and nothing is received from the bus |
+| `N2K_DEVICE_DISPLAY` / `N2K_DEVICE_RUDDER_SENSOR` | What the device claims to be: class/function 120/130 or 40/155 |
+| `N2K_MODEL_ID` | Product name shown in a plotter's device list; follows the identity |
+| `N2K_CAN_TX_GPIO` / `N2K_CAN_RX_GPIO` | CAN transceiver pins |
+| `N2K_RUDDER_LOCAL` | Build the RF300 driver and transmit PGN 127245, instead of receiving it |
+| `N2K_RUDDER_CAPTURE_GPIO` | RS485 receiver output (RO) carrying the sensor signal |
+| `N2K_RUDDER_RS485_TX_GPIO` | RS485 driver input (DI), pulled high; -1 for none |
+| `N2K_RUDDER_RS485_DE_GPIO` | RS485 direction pin, driven low to receive; -1 when the transceiver switches by itself |
+| `N2K_RUDDER_LOCAL_DEMO` | With a local rudder, sweep a simulated angle instead of reading the sensor |
+| `N2K_RUDDER_INSTANCE` | Rudder instance sent, or listened for |
+
+A headless build with no local sensor has nothing to do and fails to compile.
+
+### Adding a board
+
+Copy the closest profile in `boards/` to `boards/<name>.defaults` and set its
+pins, PSRAM and role. Nothing else needs to change for a board that only
+differs in those. The display is tied to the 4.3B, whose panel pins live in
+`components/waveshare_esp32_s3_touch_lcd_4_3`; any other board builds headless.
+
+On a headless build the display component is still compiled, because ESP-IDF
+resolves component dependencies before it reads `sdkconfig`. Nothing calls it,
+so it does not end up in the image.
 
 ---
 
 ## Rudder Sensor Wiring (Simrad RF300)
 
-**Chain:** RF300 → sense resistor → RS485 screw terminal → GPIO43 → gauge.
+Only for builds with `CONFIG_N2K_RUDDER_LOCAL=y`.
+
+**Chain:** RF300 → sense resistor → RS485 screw terminal → RS485 receiver →
+capture GPIO.
+
+| Board | Capture (RO) | DI | Direction |
+| --- | --- | --- | --- |
+| ESP32-S3-Touch-LCD-4.3B | GPIO43 | GPIO44 | automatic |
+| ESP32-S3-RS485-CAN | GPIO18 | GPIO17 | GPIO21, held low |
 
 **Sensor:** 3400 Hz = amidships. 20 Hz = 1°. So ±45° = 2500–4300 Hz.
 
-**Why RS485:** the LCD eats every free pin. The RS485 receiver is *already* a
-comparator with hysteresis (±200 mV, differential), on an accessible terminal.
-No comparator chip needed.
+**Why RS485:** on the 4.3B the LCD eats every free pin. The RS485 receiver is
+*already* a comparator with hysteresis (±200 mV, differential), on an
+accessible terminal. No comparator chip needed.
 
-If the sensor Rsense is connected to A, bias B to half of the voltage swing range of A using a resistor divider. This will provide it with the best noise immunity and the clearest signal. 
+If the sensor Rsense is connected to A, bias B to half of the voltage swing range of A using a resistor divider. This will provide it with the best noise immunity and the clearest signal.
+
+On the ESP32-S3-RS485-CAN the RS485 port is isolated from the rest of the
+board. A and B are measured against the port's own isolated ground, not the
+board's, so that is the ground to tie to the sensor circuit and to return the
+bias divider to. This wiring has not been tried on that board yet.
 
 ---
 
 ## NMEA 2000 Data
 
 Everything on the panel is a *channel*: a value, its units, how long it stays
-good, and where it came from. Rudder angle is not a special case for being
-measured here rather than received -- it is simply the channel whose data
-originates on this device. The table lives in `main/n2k/n2k_channels.c`.
+good, and where it came from. Whether a channel is measured here or received is
+a build option, not a special case in the display code. The table lives in
+`main/n2k/n2k_channels.c`.
 
-**Out:** PGN 127245 (Rudder), 10 Hz, from the RF300 above.
+**Rudder, PGN 127245.** With `CONFIG_N2K_RUDDER_LOCAL`, measured by the RF300
+above and sent at 10 Hz. Otherwise received, from the instance set by
+`CONFIG_N2K_RUDDER_INSTANCE`; a message carrying only an autopilot's commanded
+angle, with the position marked not available, is ignored. Negative is port. A
+sensor that uses the opposite sign shows as a gauge that moves the wrong way.
 
 **In:** PGN 127488 (Engine Parameters, Rapid Update) for engine speed, shown on
 a tachometer. The dial is 0-6000 rpm with no redline: the range suits a variety
@@ -90,7 +169,17 @@ menu, which is a reasonable place to stop until the widget exists.
 
 Locally measured channels differ only in having a `pull` function in the table
 instead of being published into: the value is fetched from its driver on demand
-rather than cached, which is what keeps the rudder's 100 Hz display path intact.
+rather than cached, which is what keeps a local sensor's 100 Hz display path
+intact. To make a channel local on some hardware, as the rudder is:
+
+1. A `config N2K_<NAME>_LOCAL` in `main/Kconfig.projbuild`.
+2. Its driver added to the sources under that option in `main/CMakeLists.txt`,
+   and started in `app_main()`.
+3. A `pull` function in `n2k_channels.c`, used for the channel's row when the
+   option is set and `NULL` otherwise.
+4. In `n2k_bridge.cpp`, the PGN moved from `kReceiveMessages[]` to
+   `kTransmitMessages[]` and its receive `case` left out, and a send function
+   added to `kTransmitters[]` -- all under the same option.
 
 ### Bus status indicator
 
@@ -123,7 +212,7 @@ of a second, and never oscillates.
 
 ## Performance Tuning
 
-To optimize display performance and eliminate rendering stutter or system-load glitches, the following configurations can be added to the project's `sdkconfig.defaults`:
+To optimize display performance and eliminate rendering stutter or system-load glitches, the following settings can be set in the 4.3B profile, `boards/esp32-s3-touch-lcd-4_3b.defaults`:
 
 * **Isolate UI Task to Core 1:**
   ```config

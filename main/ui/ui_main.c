@@ -9,9 +9,9 @@
 #include "n2k_bridge.h"
 #include "n2k_channels.h"
 
-/* How often the visible tiles are refreshed. The fastest channel (the local
- * rudder sensor) measures at ~100 Hz, and there is nothing to gain from
- * redrawing faster than the eye resolves. The slower channels cost nothing to
+/* How often the visible tiles are refreshed. The fastest sources -- a local
+ * rudder sensor measures at ~100 Hz, the rapid-update PGNs arrive at 10 Hz --
+ * gain nothing from redrawing faster than the eye resolves. The slower channels cost nothing to
  * poll at the same rate, because a gauge handed an unchanged value returns
  * without touching the display. */
 #define UI_TILE_POLL_MS 100

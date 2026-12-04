@@ -21,7 +21,8 @@ typedef struct {
     lv_obj_t *scale;        /* lv_scale showing the tick marks and labels */
     lv_obj_t *needle;       /* lv_line acting as the needle */
     lv_obj_t *value_label;  /* Large numeric readout in the middle */
-    lv_obj_t *title_label;  /* Caption above the readout */
+    lv_obj_t *status_label; /* "NO DATA" under the readout; empty with data */
+    lv_obj_t *title_label;  /* Caption under the status line */
     lv_scale_section_t *port_section;
     lv_scale_section_t *stbd_section;
     int32_t range_deg;      /* Full-scale deflection, e.g. 45 for +/-45 deg */

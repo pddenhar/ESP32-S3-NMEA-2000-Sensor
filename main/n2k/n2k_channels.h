@@ -13,17 +13,18 @@ extern "C" {
  * The set of values this display can show, one per PGN.
  *
  * Everything on the panel is a channel, whether the value arrives from the
- * NMEA 2000 bus or is measured by this device: rudder angle is not a special
- * case, it is simply the channel whose data happens to originate here. That
- * makes the display side uniform -- read a channel, hand the reading to a gauge
- * -- and it is what keeps the cost of adding a PGN flat.
+ * NMEA 2000 bus or is measured by this device. Which of the two applies is
+ * chosen per build, for the hardware at hand (menuconfig, "NMEA 2000 Device"),
+ * and only the channel table and the bridge look at it. That makes the display
+ * side uniform -- read a channel, hand the reading to a gauge -- and it is what
+ * keeps the cost of adding a PGN flat.
  *
  * To add one: add an id below, a row to the table in n2k_channels.c, a case in
  * the bridge's receive handler that publishes into it, and (when there is a
  * widget for it) a gauge class in ui_main.c.
  */
 typedef enum {
-    N2K_CH_RUDDER = 0,          /* PGN 127245, measured locally */
+    N2K_CH_RUDDER = 0,          /* PGN 127245; local if CONFIG_N2K_RUDDER_LOCAL */
     N2K_CH_HEADING,             /* PGN 127250, received from the bus */
     N2K_CH_ENGINE_SPEED,        /* PGN 127488, crankshaft RPM */
     N2K_CH_ENGINE_TEMP,         /* PGN 127489, coolant temperature */
@@ -116,8 +117,8 @@ typedef struct {
     uint32_t timeout_ms; /* A value older than this is reported as no-data */
 
     /**
-     * Non-NULL for channels measured by this device, in which case the value is
-     * fetched on demand rather than cached: the sensor driver is already the
+     * Non-NULL for channels measured by this device in this build, in which
+     * case the value is fetched on demand rather than cached: the sensor driver is already the
      * authoritative store, and going through it keeps the display's update rate
      * independent of anything else.
      */

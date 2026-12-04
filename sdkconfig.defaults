@@ -1,26 +1,18 @@
-# CPU Frequency (240MHz for maximum graphics processing speed)
+# Settings shared by every board. Board-specific settings -- display, PSRAM,
+# pins, and the device's NMEA 2000 role -- are in boards/<board>.defaults, which
+# is applied on top of this file. See "Boards" in readme.md.
+
+# CPU Frequency (240MHz)
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240
 CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240=y
 CONFIG_ESP32S3_DEFAULT_CPU_FREQ_MHZ=240
 
-# Flash and PSRAM Speeds (80MHz - Stable & Supported for Mixed Modes)
+# Flash (both supported boards carry 16MB at 80MHz)
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHFREQ="80m"
-CONFIG_SPIRAM_SPEED_80M=y
-
-# Flash Size Configuration (Match 16MB onboard hardware)
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
-
-# PSRAM (SPIRAM) Configuration
-CONFIG_SPIRAM=y
-CONFIG_SPIRAM_BOOT_INIT=y                                                
-CONFIG_SPIRAM_MODE_OCT=y
-CONFIG_SPIRAM_USE_MALLOC=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
-CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
-CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM=y
 
 # Bootloader Optimization
 CONFIG_BOOTLOADER_COMPILER_OPTIMIZATION_SIZE=y
@@ -29,44 +21,17 @@ CONFIG_BOOTLOADER_COMPILER_OPTIMIZATION_SIZE=y
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 CONFIG_PARTITION_TABLE_FILENAME="partitions_singleapp_large.csv"
 
-# Fix RGB LCD Jitter / Tearing without VSYNC artifacts
-CONFIG_LCD_RGB_BOUNCE_BUFFER_MODE=y
-CONFIG_LCD_RGB_BOUNCE_BUFFER_HEIGHT=20
-CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
-CONFIG_SPIRAM_RODATA=y
-
-# Advanced Performance Tuning
-CONFIG_LVGL_PORT_TASK_CORE=1
-CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_DISABLE=y
-CONFIG_FREERTOS_HZ=1000
-CONFIG_LV_ATTRIBUTE_FAST_MEM=y
-
-# LVGL Configuration (Includes Custom Memory Allocation)
-CONFIG_LVGL_PORT_TASK_STACK_SIZE_KB=16
-CONFIG_LV_MEM_CUSTOM=y
-CONFIG_LV_USE_CLIB_MALLOC=y
-CONFIG_LV_USE_BUILTIN_MALLOC=n
-CONFIG_LV_DISP_DEF_REFR_PERIOD=16
-CONFIG_LV_DEF_REFR_PERIOD=15
-CONFIG_LVGL_PORT_TASK_MIN_DELAY_MS=1
-
-# Tearing Avoidance & Direct Mode (Saves drawing bandwidth on LVGL v8 & v9)
-CONFIG_LVGL_PORT_AVOID_TEAR_ENABLE=n
-CONFIG_LVGL_PORT_AVOID_TEAR_MODE_3=n
-CONFIG_LVGL_PORT_AVOID_TEAR_MODE=0
-
-# Allocate LVGL display buffer in INTERNAL SRAM to avoid PSRAM contention
-CONFIG_LVGL_PORT_BUF_PSRAM=n
-CONFIG_LVGL_PORT_BUF_INTERNAL=y
-CONFIG_LVGL_PORT_BUF_HEIGHT=40
-
 # Compiler Optimization (Perf -O2)
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 
+# 1 kHz tick: finer scheduling for the NMEA 2000 service loop (5 ms) and, on
+# boards with a display, the UI.
+CONFIG_FREERTOS_HZ=1000
+
 # Console on the native USB Serial/JTAG peripheral (GPIO19/20), NOT UART0.
-# UART0's pins are GPIO43/44, which carry the RS485 port used as the rudder
-# sensor capture input -- leaving the console there would drive GPIO43 with log
-# output and fight the RS485 transceiver's receiver.
+# Both boards wire their USB-C port straight to the native USB pins. On the
+# 4.3B, UART0's pins (GPIO43/44) are also the RS485 port, so a console there
+# would fight the RS485 transceiver.
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 
@@ -74,8 +39,3 @@ CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 # cache hits. NMEA2000_twai also raises #warning without it, which is fatal
 # under IDF's -Werror.
 CONFIG_TWAI_ISR_IN_IRAM=y
-
-# Additional Fonts
-CONFIG_LV_FONT_MONTSERRAT_12=y
-CONFIG_LV_FONT_MONTSERRAT_16=y
-CONFIG_LV_FONT_MONTSERRAT_28=y
