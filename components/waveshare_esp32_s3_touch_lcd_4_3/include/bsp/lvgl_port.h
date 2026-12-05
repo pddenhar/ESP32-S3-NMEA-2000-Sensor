@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -149,6 +150,29 @@ void lvgl_port_unlock(void);
  *      - false: The tasks don't need to be re-scheduled
  */
 bool lvgl_port_notify_rgb_vsync(void);
+
+/**
+ * @brief Copy the frame on the panel
+ *
+ * Copies the panel's frame buffer as it stands between two LVGL refreshes, so
+ * the copy is one whole frame. The LVGL mutex is held only for the copy itself
+ * (768 KB, PSRAM to wherever dst is), so the UI pauses for that long and no
+ * longer.
+ *
+ * The copy is LVGL_PORT_H_RES x LVGL_PORT_V_RES RGB565 pixels, row by row from
+ * the top left, each pixel a little-endian uint16_t (red in the top 5 bits).
+ *
+ * @param[out] dst:        At least LVGL_PORT_H_RES * LVGL_PORT_V_RES * 2 bytes
+ * @param[in]  dst_size:   Size of dst, in bytes
+ * @param[in]  timeout_ms: How long to wait for the LVGL mutex; negative waits forever
+ *
+ * @return
+ *      - ESP_OK:                Copied
+ *      - ESP_ERR_INVALID_ARG:   dst is NULL or too small
+ *      - ESP_ERR_INVALID_STATE: lvgl_port_init() has not succeeded, or nothing has been drawn yet
+ *      - ESP_ERR_TIMEOUT:       The LVGL mutex could not be taken in time
+ */
+esp_err_t lvgl_port_snapshot(void *dst, size_t dst_size, int timeout_ms);
 
 #ifdef __cplusplus
 }

@@ -195,4 +195,19 @@ menu "NMEA 2000 Device"
 
     endmenu
 
+    config SCREEN_CAPTURE
+        bool "Screen capture over the USB console"
+        depends on APP_DISPLAY && ESP_CONSOLE_USB_SERIAL_JTAG
+        default y
+        help
+            Lets a computer on the USB port read back what is on the screen.
+            Send the line "fbcap" on the console and the board answers with
+            the frame, compressed, which tools/fb_capture.py saves as a PNG.
+            See notes/screen-capture.md.
+
+            Costs a small idle task, and switches the console to IDF's
+            interrupt-driven USB Serial/JTAG driver so that it can be read.
+            A capture borrows about 1.1 MB of PSRAM while it runs, and pauses
+            the UI for the time it takes to copy one frame.
+
 endmenu

@@ -12,6 +12,10 @@
 #include "ui/ui_main.h"
 #endif
 
+#if CONFIG_SCREEN_CAPTURE
+#include "diag/screen_capture.h"
+#endif
+
 #if CONFIG_N2K_RUDDER_LOCAL
 #include "sensors/rudder_sensor.h"
 #endif
@@ -118,6 +122,14 @@ void app_main(void)
         } else {
             ESP_LOGE(TAG, "Failed to acquire LVGL lock, UI not created");
         }
+
+#if CONFIG_SCREEN_CAPTURE
+        /* A development aid; the panel works the same without it. */
+        ret = screen_capture_start();
+        if (ret != ESP_OK) {
+            ESP_LOGW(TAG, "Screen capture unavailable: %s", esp_err_to_name(ret));
+        }
+#endif
     }
 #endif
 

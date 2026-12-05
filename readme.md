@@ -76,6 +76,7 @@ The project's options are under **NMEA 2000 Device** in menuconfig:
 | `AUTOPILOT_DS_BANK` | The autopilot's switch bank, its `YD:BANK` setting (default 5) |
 | `AUTOPILOT_SWAP_ADJUST` | Swap the port/starboard course-change buttons, if they turn the wrong way |
 | `AUTOPILOT_CALIBRATION` | Include the autopilot's Calibration tab |
+| `SCREEN_CAPTURE` | Let `tools/fb_capture.py` read the screen over USB (display builds; on by default) |
 
 A headless build needs at least one local sensor, or it will not compile.
 
@@ -184,6 +185,20 @@ python tools/n2k_decode.py can_log.csv --pgn 127245 --src 25
 See [notes/can-decoder.md](notes/can-decoder.md) for the options and output
 format.
 
+## Capturing the screen
+
+`tools/fb_capture.py` saves what a running display board is showing as a PNG,
+over the USB cable. Close `idf.py monitor` first, and run it with the ESP-IDF
+Python, which has the pyserial it needs:
+
+```sh
+python tools/fb_capture.py -o screen.png
+```
+
+It finds the board by itself; add `-p COM4` if more than one is plugged in. See
+[notes/screen-capture.md](notes/screen-capture.md) for the options and how it
+works.
+
 ---
 
 ## Developer notes
@@ -199,6 +214,7 @@ Design notes, internals and open items, one file per subsystem:
 | [autopilot-ydap04.md](notes/autopilot-ydap04.md) | YDAP-04 protocol, code layout, design decisions, checks still to do on the boat |
 | [performance-tuning.md](notes/performance-tuning.md) | Optional display performance settings, startup time |
 | [can-decoder.md](notes/can-decoder.md) | `tools/n2k_decode.py` in full |
+| [screen-capture.md](notes/screen-capture.md) | `tools/fb_capture.py`, the firmware side, and the wire format |
 
 ## References
 

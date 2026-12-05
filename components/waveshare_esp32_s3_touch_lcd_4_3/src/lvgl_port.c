@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <limits.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -53,6 +54,17 @@ static void *lvgl_port_rgb_next_buf = NULL;
 static void *lvgl_port_flush_next_buf = NULL;
 #endif
 
+/* The panel, kept for lvgl_port_snapshot(). */
+static esp_lcd_panel_handle_t s_panel;
+
+#if LVGL_PORT_AVOID_TEAR_ENABLE
+/* With tearing avoidance the panel alternates between frame buffers. This is
+ * the one most recently handed to it: on screen now, or from the next VSYNC.
+ * Written by the flush callback and read by lvgl_port_snapshot(), both with the
+ * LVGL mutex held. */
+static const void *s_shown_fb;
+#endif
+
 /* Waits for the panel to signal that the frame buffer can be reused.
  *
  * Bounded, and complains once per outage rather than once per frame: a panel
@@ -89,6 +101,7 @@ static void flush_callback(lv_display_t *disp, const lv_area_t *area, uint8_t *p
 
     /* Switch the current RGB frame buffer (zero-copy swap) */
     esp_lcd_panel_draw_bitmap(panel_handle, offsetx1, offsety1, offsetx2 + 1, offsety2 + 1, color_map);
+    s_shown_fb = color_map;
 
     if (lv_display_flush_is_last(disp)) {
         flush_wait_for_panel();
@@ -113,6 +126,7 @@ static void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t
     if (lv_disp_flush_is_last(drv)) {
         /* Switch the current RGB frame buffer */
         esp_lcd_panel_draw_bitmap(panel_handle, offsetx1, offsety1, offsetx2 + 1, offsety2 + 1, color_map);
+        s_shown_fb = color_map;
 
         flush_wait_for_panel();
     }
@@ -132,6 +146,7 @@ static void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t
 
     /* Switch the current RGB frame buffer */
     esp_lcd_panel_draw_bitmap(panel_handle, offsetx1, offsety1, offsetx2 + 1, offsety2 + 1, color_map);
+    s_shown_fb = color_map;
 
     flush_wait_for_panel();
 
@@ -154,6 +169,7 @@ void flush_callback(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color
 
     /* Switch the current RGB frame buffer to `color_map` */
     esp_lcd_panel_draw_bitmap(panel_handle, offsetx1, offsety1, offsetx2 + 1, offsety2 + 1, color_map);
+    s_shown_fb = color_map;
 
     lvgl_port_rgb_next_buf = color_map; // Update the next RGB buffer
 
@@ -497,6 +513,7 @@ esp_err_t lvgl_port_init(esp_lcd_panel_handle_t lcd_handle, esp_lcd_touch_handle
     if (disp == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    s_panel = lcd_handle;
 
     esp_lcd_rgb_panel_event_callbacks_t cbs = {
     #if RGB_BOUNCE_BUFFER_SIZE > 0
@@ -579,4 +596,40 @@ bool lvgl_port_notify_rgb_vsync(void)
     }
 #endif
     return (need_yield == pdTRUE); // Return whether a yield is needed
+}
+
+esp_err_t lvgl_port_snapshot(void *dst, size_t dst_size, int timeout_ms)
+{
+    const size_t frame_size = LVGL_PORT_H_RES * LVGL_PORT_V_RES * sizeof(uint16_t);
+
+    if (dst == NULL || dst_size < frame_size) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (s_panel == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    /* The mutex is what makes the copy a whole frame: LVGL draws, and the flush
+     * callback writes or swaps the panel's buffer, only while holding it. The
+     * panel goes on scanning the buffer out meanwhile, which only reads it. */
+    if (!lvgl_port_lock(timeout_ms)) {
+        return ESP_ERR_TIMEOUT;
+    }
+
+    esp_err_t ret = ESP_OK;
+#if LVGL_PORT_AVOID_TEAR_ENABLE
+    const void *fb = s_shown_fb;
+    if (fb == NULL) {
+        ret = ESP_ERR_INVALID_STATE;    /* nothing has been drawn yet */
+    }
+#else
+    void *fb = NULL;
+    ret = esp_lcd_rgb_panel_get_frame_buffer(s_panel, 1, &fb);
+#endif
+    if (ret == ESP_OK) {
+        memcpy(dst, fb, frame_size);
+    }
+
+    lvgl_port_unlock();
+    return ret;
 }

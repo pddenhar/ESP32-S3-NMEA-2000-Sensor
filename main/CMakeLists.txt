@@ -33,6 +33,10 @@ if(CONFIG_N2K_RUDDER_LOCAL)
     list(APPEND srcs "sensors/rudder_sensor.c")
 endif()
 
+if(CONFIG_SCREEN_CAPTURE)
+    list(APPEND srcs "diag/screen_capture.c")
+endif()
+
 # REQUIRES stays unconditional: IDF expands component requirements before
 # sdkconfig is loaded, so a CONFIG_ test cannot choose them. On a headless
 # build the display component is therefore still compiled, but nothing calls
@@ -40,6 +44,9 @@ endif()
 idf_component_register(SRCS ${srcs}
                     INCLUDE_DIRS "." "ui" "sensors" "n2k" "autopilot"
                     REQUIRES esp_driver_mcpwm esp_driver_gpio esp_timer esp_hw_support
+                             # vfs: IDF's usb_serial_jtag_vfs.h includes esp_vfs.h
+                             # without its component requiring vfs.
+                             esp_driver_usb_serial_jtag vfs
                              nvs_flash
                              NMEA2000 NMEA2000_twai
                              waveshare_esp32_s3_touch_lcd_4_3)
