@@ -137,6 +137,31 @@ static int cmd_clear(char *arg, char *reply, size_t len)
     return 1;
 }
 
+static int cmd_page(char *arg, char *reply, size_t len)
+{
+    bool autopilot;
+    if (strcmp(arg, "instruments") == 0) {
+        autopilot = false;
+    } else if (strcmp(arg, "autopilot") == 0) {
+#if CONFIG_APP_AUTOPILOT
+        autopilot = true;
+#else
+        snprintf(reply, len, "no autopilot page in this build");
+        return -1;
+#endif
+    } else {
+        snprintf(reply, len, "usage: page instruments|autopilot");
+        return -1;
+    }
+    if (!lvgl_port_lock(LVGL_LOCK_TIMEOUT_MS)) {
+        snprintf(reply, len, "UI busy");
+        return -1;
+    }
+    ui_main_show_autopilot(autopilot);
+    lvgl_port_unlock();
+    return 1;
+}
+
 static int handle_command(const char *line, char *reply, size_t len)
 {
     char buf[96];
@@ -161,6 +186,9 @@ static int handle_command(const char *line, char *reply, size_t len)
     }
     if (strcmp(buf, "clear") == 0) {
         return cmd_clear(arg, reply, len);
+    }
+    if (strcmp(buf, "page") == 0) {
+        return cmd_page(arg, reply, len);
     }
     return 0;
 }

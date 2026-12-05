@@ -66,6 +66,7 @@ the same option):
 | `set <key> <value> [mag]` | Hold a channel at a value; `mag` makes a heading magnetic |
 | `set <key> none` | Hold a channel at no data |
 | `clear [<key>]` | Back to live data, for one channel or all |
+| `page instruments\|autopilot` | Switch page, as the header buttons do |
 
 A held value is seen only by the display: nothing is sent on the bus, and held
 values are gone after a restart. `show` is saved like a choice from the menu.

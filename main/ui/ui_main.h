@@ -29,6 +29,12 @@ void ui_main_create(void);
  */
 void ui_main_show_channels(const n2k_channel_id_t *ids, int count);
 
+/**
+ * Switch to the autopilot page or back to the instruments, as the header's
+ * buttons do. Does nothing without CONFIG_APP_AUTOPILOT. LVGL lock held.
+ */
+void ui_main_show_autopilot(bool autopilot);
+
 #ifdef __cplusplus
 }
 #endif

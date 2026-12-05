@@ -224,6 +224,19 @@ static void nav_event_cb(lv_event_t *e)
     show_autopilot((bool)(intptr_t)lv_event_get_user_data(e));
 }
 
+void ui_main_show_autopilot(bool autopilot)
+{
+    show_autopilot(autopilot);
+}
+#else
+void ui_main_show_autopilot(bool autopilot)
+{
+    (void)autopilot;
+}
+#endif
+
+#if CONFIG_APP_AUTOPILOT
+
 static lv_obj_t *nav_button_create(lv_obj_t *header, const char *text, int32_t x, int32_t width,
                                    bool autopilot, lv_obj_t **label_out)
 {

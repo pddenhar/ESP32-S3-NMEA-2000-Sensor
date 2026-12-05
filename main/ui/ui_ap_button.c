@@ -192,7 +192,8 @@ lv_obj_t *ui_ap_button_create(lv_obj_t *parent, const char *text, const char *ca
     lv_obj_set_style_border_width(button, 1, 0);
     lv_obj_set_style_border_color(button, UI_COLOR_BORDER, 0);
     lv_obj_set_style_text_color(button, UI_COLOR_FG, 0);
-    lv_obj_set_style_text_color(button, UI_COLOR_NEEDLE_NO_DATA, LV_STATE_DISABLED);
+    lv_obj_set_style_text_color(button, UI_COLOR_DISABLED_FG, LV_STATE_DISABLED);
+    UI_THEME_NO_DISABLED_TINT(button);
     /* No grow-on-press transform: the fill is sized to the button. */
     lv_obj_set_style_transform_width(button, 0, LV_STATE_PRESSED);
     lv_obj_set_style_transform_height(button, 0, LV_STATE_PRESSED);
@@ -245,7 +246,7 @@ void ui_ap_button_set_enabled(lv_obj_t *button, bool enabled)
         caption_normal(b);
     }
     if (b->caption != NULL) {
-        lv_obj_set_style_text_color(b->caption, enabled ? UI_COLOR_DIM : UI_COLOR_NEEDLE_NO_DATA, 0);
+        lv_obj_set_style_text_color(b->caption, enabled ? UI_COLOR_DIM : UI_COLOR_DISABLED_FG, 0);
     }
 }
 

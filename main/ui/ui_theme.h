@@ -35,6 +35,14 @@
 #define UI_COLOR_WARN        lv_color_hex(0xF0A438)
 #define UI_COLOR_BAD         lv_color_hex(0xF04848)
 #define UI_COLOR_NAV_CHECKED lv_color_hex(0x283440) /* Selected header button */
+/* Text on a control that can't be used now: legible, but well behind UI_COLOR_DIM. */
+#define UI_COLOR_DISABLED_FG lv_color_hex(0x485058)
+
+/* LVGL's dark theme greys a disabled control with a 50% recolor, which on a
+ * dark control lightens it -- disabled ends up brighter than enabled. Call
+ * this on a control that sets its own disabled colours. */
+#define UI_THEME_NO_DISABLED_TINT(obj) \
+    lv_obj_set_style_recolor_opa((obj), LV_OPA_TRANSP, LV_STATE_DISABLED)
 
 /* What a gauge is saying, rather than chrome. */
 #define UI_COLOR_PORT        UI_COLOR_BAD

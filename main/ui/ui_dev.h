@@ -17,6 +17,7 @@ extern "C" {
  *   set <key> <value> [mag]  hold a channel at a value; "mag" makes a heading magnetic
  *   set <key> none           hold a channel at no data
  *   clear [<key>]            back to live data, for one channel or all
+ *   page instruments|autopilot  switch page, as the header buttons do
  *
  * A held value is seen only by the display: nothing is transmitted, and the
  * bus and the channel store are untouched. Held values do not survive a

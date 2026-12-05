@@ -306,7 +306,9 @@ static void row_create(lv_obj_t *list, row_t *row)
         lv_obj_set_style_text_font(row->dropdown, &lv_font_montserrat_16, 0);
         lv_obj_set_style_bg_color(row->dropdown, lv_color_hex(0x262C34), 0);
         lv_obj_set_style_text_color(row->dropdown, UI_COLOR_FG, 0);
-        lv_obj_set_style_text_color(row->dropdown, UI_COLOR_NEEDLE_NO_DATA, LV_STATE_DISABLED);
+        lv_obj_set_style_text_color(row->dropdown, UI_COLOR_DISABLED_FG, LV_STATE_DISABLED);
+        lv_obj_set_style_bg_color(row->dropdown, UI_COLOR_PANEL_BG, LV_STATE_DISABLED);
+        UI_THEME_NO_DISABLED_TINT(row->dropdown);
         lv_obj_set_style_border_color(row->dropdown, UI_COLOR_BORDER, 0);
         lv_obj_add_event_cb(row->dropdown, dropdown_cb, LV_EVENT_VALUE_CHANGED, row);
         /* The list that drops down is a separate object, styled when made. */
