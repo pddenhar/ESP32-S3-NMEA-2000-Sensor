@@ -1,4 +1,5 @@
 #include "ui_main.h"
+#include "ui_dev.h"
 #include "ui_engine_gauges.h"
 #include "ui_gauge.h"
 #include "ui_heading_gauge.h"
@@ -28,7 +29,7 @@
 
 /* Tiles are square and sized to how many are on screen: one gets the room two
  * would have shared. */
-#define UI_MAX_TILES 2
+#define UI_MAX_TILES UI_MAIN_MAX_TILES
 #define UI_TILE_SIZE_SINGLE 380
 #define UI_TILE_SIZE_PAIR 320
 
@@ -88,6 +89,7 @@ static void tile_poll_cb(lv_timer_t *timer)
         if (n2k_channels_read(s_visible[i], &reading) != ESP_OK) {
             continue;
         }
+        ui_dev_apply_override(s_visible[i], &reading);
         s_gauge_classes[s_visible[i]]->update(s_tiles[i], &reading);
     }
 }
@@ -187,6 +189,12 @@ static void menu_apply_cb(const n2k_channel_id_t *ids, int count)
     ui_prefs_save_channels(s_visible, s_visible_count);
 }
 
+void ui_main_show_channels(const n2k_channel_id_t *ids, int count)
+{
+    menu_apply_cb(ids, count);
+    ui_menu_set_selection(s_visible, s_visible_count);
+}
+
 static void menu_button_event_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
@@ -225,7 +233,7 @@ static lv_obj_t *nav_button_create(lv_obj_t *header, const char *text, int32_t x
     lv_obj_set_style_shadow_width(button, 0, 0);
     lv_obj_set_style_radius(button, 6, 0);
     lv_obj_set_style_bg_color(button, UI_COLOR_SCREEN_BG, 0);
-    lv_obj_set_style_bg_color(button, lv_color_hex(0x2E3A4A), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(button, UI_COLOR_NAV_CHECKED, LV_STATE_CHECKED);
     lv_obj_set_style_border_width(button, 1, 0);
     lv_obj_set_style_border_color(button, UI_COLOR_BORDER, 0);
     lv_obj_set_style_border_color(button, UI_COLOR_FG, LV_STATE_CHECKED);
@@ -354,4 +362,6 @@ void ui_main_create(void)
 
     lv_timer_create(tile_poll_cb, UI_TILE_POLL_MS, NULL);
     lv_timer_create(bus_status_poll_cb, UI_STATUS_POLL_MS, NULL);
+
+    ui_dev_init();
 }

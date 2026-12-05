@@ -295,6 +295,31 @@ out:
 
 /* ---- Command input --------------------------------------------------------- */
 
+static screen_capture_command_cb_t s_command_handler;
+
+void screen_capture_set_command_handler(screen_capture_command_cb_t handler)
+{
+    s_command_handler = handler;
+}
+
+/* Anything that is not a capture command: offered to the installed handler,
+ * otherwise ignored as someone typing into the monitor. */
+static void handle_other(const char *line)
+{
+    if (s_command_handler == NULL || *line == '\0') {
+        return;
+    }
+    char reply[112] = "";
+    const int result = s_command_handler(line, reply, sizeof(reply));
+    if (result > 0) {
+        send_text("@FBCAP OK %s\n", reply);
+    } else if (result < 0) {
+        send_text("@FBCAP ERR %s\n", reply[0] ? reply : "command failed");
+    } else {
+        send_text("@FBCAP ERR unknown command: %s\n", line);
+    }
+}
+
 static void handle_line(char *line)
 {
     /* Trim surrounding blanks: terminals differ in what they send. */
@@ -317,7 +342,8 @@ static void handle_line(char *line)
 
     if (strncmp(line, CAPTURE_COMMAND, cmd_len) != 0 ||
         (line[cmd_len] != '\0' && line[cmd_len] != ' ')) {
-        return;     /* not for us: someone typing into the monitor */
+        handle_other(line);
+        return;
     }
 
     int level = DEFAULT_LEVEL;
@@ -341,7 +367,7 @@ static void handle_line(char *line)
 static void capture_task(void *arg)
 {
     (void)arg;
-    char line[32];
+    char line[96];
     size_t len = 0;
     bool overflow = false;
 

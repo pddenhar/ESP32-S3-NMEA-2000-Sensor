@@ -9,6 +9,7 @@ and writes the PNG. The wire format is in notes/screen-capture.md.
     python tools/fb_capture.py                     # find the board by itself
     python tools/fb_capture.py -p COM4 -o screen.png
     python tools/fb_capture.py --count 10 --interval 2
+    python tools/fb_capture.py -c "show rudder" -c "set rudder -12" -o rudder.png
 
 idf.py monitor must not be running: only one program can hold the port.
 
@@ -36,6 +37,12 @@ PREFIX = b"@FBCAP "
 PROTOCOL_VERSION = 1
 ESPRESSIF_VID = 0x303A
 USB_SERIAL_JTAG_PID = 0x1001
+
+# How long a board restarted by a command gets to come back, and how long its
+# screen then gets to finish drawing: the console answers before the UI has
+# drawn its first frame, and commands sent then are lost on it.
+RESTART_WAIT_S = 20
+RESTART_SETTLE_S = 3
 
 EXIT_CAPTURE_FAILED = 1
 EXIT_PORT_PROBLEM = 2
@@ -212,6 +219,40 @@ def capture(port, level, idle_timeout, verbose):
     return width, height, raw, end, elapsed
 
 
+def send_command(port, command, timeout):
+    """Sends one console command and returns the board's OK text."""
+    port.reset_input_buffer()
+    port.write(command.encode() + b"\n")
+    port.flush()
+    try:
+        for line in read_lines(port, timeout):
+            at = line.find(PREFIX)
+            if at < 0:
+                continue
+            kind, _, rest = line[at + len(PREFIX):].decode(errors="replace").partition(" ")
+            if kind == "OK":
+                return rest
+            if kind == "ERR":
+                raise CaptureError(f"'{command}': {rest}")
+    except TimeoutError:
+        raise CaptureError(f"'{command}': no reply within {timeout:g} s; is the firmware recent enough?")
+
+
+def wait_for_board(port_name, seconds):
+    """Waits until the board (on port_name, or found by itself) answers the probe."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            name = port_name or find_port()
+            if probe(name):
+                return name
+        except CaptureError:
+            pass
+        if time.monotonic() > deadline:
+            raise CaptureError(f"board did not answer within {seconds:g} s")
+        time.sleep(0.5)
+
+
 # ---- PNG ---------------------------------------------------------------------
 
 def _rgb565_table():
@@ -272,14 +313,41 @@ def main():
     ap.add_argument("-t", "--timeout", type=float, default=10.0,
                     help="give up after this many seconds without data (default: 10)")
     ap.add_argument("-v", "--verbose", action="store_true", help="show the board's console output")
+    ap.add_argument("-c", "--command", action="append", default=[], metavar="CMD",
+                    help="console command to send first, e.g. \"show rudder heading\" or "
+                         "\"set rudder -12\" (repeatable; see main/ui/ui_dev.h). A command that "
+                         "restarts the board is waited out")
+    ap.add_argument("--settle", type=float, default=0.5,
+                    help="seconds to let the screen redraw after the commands (default: 0.5)")
+    ap.add_argument("--no-capture", action="store_true", help="only send the commands")
+    ap.add_argument("-w", "--wait", type=float, default=0.0,
+                    help="wait up to this many seconds for the board to appear and answer, "
+                         "e.g. just after flashing (default: don't wait)")
     args = ap.parse_args()
 
     try:
-        port_name = args.port or find_port()
+        port_name = wait_for_board(args.port, args.wait) if args.wait > 0 else (args.port or find_port())
         port = open_port(port_name)
+        for command in args.command:
+            reply = send_command(port, command, args.timeout)
+            print(f"{command}: OK {reply}".rstrip())
+            if "restarting" in reply:
+                port.close()
+                port_name = wait_for_board(args.port, max(args.wait, RESTART_WAIT_S))
+                time.sleep(RESTART_SETTLE_S)
+                port = open_port(port_name)
     except CaptureError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_PORT_PROBLEM
+    except serial.SerialException as e:
+        print(f"error: port failed: {e}", file=sys.stderr)
+        return EXIT_PORT_PROBLEM
+
+    if args.no_capture:
+        port.close()
+        return 0
+    if args.command:
+        time.sleep(args.settle)
 
     failures = 0
     with port:

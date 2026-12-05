@@ -8,6 +8,7 @@ it as a PNG.
 python tools/fb_capture.py                     # auto-detects the board
 python tools/fb_capture.py -p COM4 -o shots/home.png
 python tools/fb_capture.py --count 10 --interval 2
+python tools/fb_capture.py -c "show rudder heading" -c "set rudder -12" -o rudder.png
 ```
 
 Run it with the ESP-IDF Python (it needs pyserial, which that environment
@@ -21,6 +22,10 @@ has), and with `idf.py monitor` closed: only one program can have the port.
 | `-n`, `--count`, `-i`, `--interval` | Take several captures, so many seconds apart (start to start); files get `-001`, `-002`, ... |
 | `-t`, `--timeout` | Give up after this many seconds without data. Default 10 |
 | `-v`, `--verbose` | Show the board's console output while capturing |
+| `-c`, `--command` | Console command to send first (repeatable), e.g. `"show rudder heading"`, `"set rudder -12"`; see [Setting up a screen](#setting-up-a-screen). A command that restarts the board is waited out |
+| `--settle` | Seconds to let the screen redraw after the commands. Default 0.5 |
+| `--no-capture` | Only send the commands |
+| `-w`, `--wait` | Wait up to this many seconds for the board to appear and answer first, e.g. just after flashing |
 
 Each capture prints the file written, the compressed size and how long the
 board spent. The exit code is 0 on success, 1 if a capture failed and 2 if the
@@ -49,6 +54,22 @@ A capture:
 Logging is muted during steps 2 and 3, and the number of log writes dropped is
 logged afterwards. Both buffers are freed when the capture ends.
 
+### Setting up a screen
+
+So that a capture can show any gauge in any state without anyone touching the
+screen, the console also takes these commands (`main/ui/ui_dev.c`, built with
+the same option):
+
+| Command | Effect |
+| --- | --- |
+| `show <key> [<key>]` | Show these channels' gauges, as if picked from the menu. Keys: `rudder`, `heading`, `engine_speed`, `engine_temp`, `engine_oil_press` |
+| `set <key> <value> [mag]` | Hold a channel at a value; `mag` makes a heading magnetic |
+| `set <key> none` | Hold a channel at no data |
+| `clear [<key>]` | Back to live data, for one channel or all |
+
+A held value is seen only by the display: nothing is sent on the bus, and held
+values are gone after a restart. `show` is saved like a choice from the menu.
+
 ### What is captured
 
 The frame buffer the panel is scanning out: exactly what LVGL drew, before the
@@ -70,9 +91,11 @@ Host to board:
 fbcap            capture at the default level (1)
 fbcap <1-9>      capture at the given deflate level
 fbcap?           ask whether this board can capture
+<command>        one of the set-up commands above
 ```
 
-Anything else typed on the console is ignored.
+A set-up command is answered `@FBCAP OK [text]` or `@FBCAP ERR <message>`, and
+any other line with `@FBCAP ERR unknown command: ...`.
 
 Board to host:
 

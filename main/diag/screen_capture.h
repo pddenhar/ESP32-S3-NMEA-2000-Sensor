@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+
 #include "esp_err.h"
 
 #ifdef __cplusplus
@@ -22,6 +24,24 @@ extern "C" {
  * Call once, after lvgl_port_init() has succeeded.
  */
 esp_err_t screen_capture_start(void);
+
+/**
+ * Handler for console lines other than the capture commands, so a host can
+ * set the panel up before it captures (see ui_dev.h).
+ *
+ * Returns 1 when the line was a command and succeeded, -1 when it was one and
+ * failed, 0 when it is not a command at all. @p reply, @p reply_len bytes, may
+ * be filled with a short message either way. The board answers
+ * "@FBCAP OK [reply]" or "@FBCAP ERR <reply>"; lines that are not commands
+ * get "@FBCAP ERR unknown command" only when they look meant for it (a
+ * handler is installed), and are otherwise ignored.
+ *
+ * Runs in the capture task: take the LVGL lock before touching the UI.
+ */
+typedef int (*screen_capture_command_cb_t)(const char *line, char *reply, size_t reply_len);
+
+/** Install the handler; NULL removes it. */
+void screen_capture_set_command_handler(screen_capture_command_cb_t handler);
 
 #ifdef __cplusplus
 }

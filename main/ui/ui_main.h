@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl.h"
+#include "n2k_channels.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,6 +19,15 @@ extern "C" {
  * Must be called with the LVGL lock held.
  */
 void ui_main_create(void);
+
+/** Most gauge tiles shown at once. */
+#define UI_MAIN_MAX_TILES 2
+
+/**
+ * Show these channels' gauges, as if picked from the menu (and saved the same
+ * way). Channels without a gauge are skipped. LVGL lock held.
+ */
+void ui_main_show_channels(const n2k_channel_id_t *ids, int count);
 
 #ifdef __cplusplus
 }

@@ -4,14 +4,15 @@
 
 #include "lvgl.h"
 #include "ui_gauge.h"
+#include "ui_gauge_frame.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /**
- * A plain scalar dial: a 270-degree scale, a needle, and a numeric readout with
- * its units.
+ * A plain scalar dial: a 270-degree scale, a pointer, and a numeric readout
+ * with its units under it. Drawn by ui_gauge_frame.h.
  *
  * Unlike the rudder and compass gauges, which draw one quantity each and know
  * what it means, this one is told its range and units and will draw anything
@@ -28,8 +29,11 @@ extern "C" {
 typedef struct {
     int32_t min;
     int32_t max;
-    const char *units;    /* Drawn after the value, e.g. "psi" */
+    const char *units;    /* Shown under the value, e.g. "psi" */
     uint8_t major_ticks;  /* Labelled ticks, at most UI_DIAL_MAX_MAJOR_TICKS */
+    /* Numerals in thousands -- 1k, 2k -- for ranges whose four-digit numerals
+     * would be the widest on any dial, and set the spacing for all of them. */
+    bool label_thousands;
 
     /**
      * Bands drawn in red, and the thresholds at which the readout turns red.
@@ -42,13 +46,10 @@ typedef struct {
 } ui_dial_spec_t;
 
 typedef struct {
-    lv_obj_t *cont;
-    lv_obj_t *scale;
-    lv_obj_t *needle;
-    lv_obj_t *value_label;
-    lv_obj_t *title_label;
+    ui_gauge_frame_t frame;
     const ui_dial_spec_t *spec; /* Must outlive the gauge; expected to be static */
-    int32_t value;
+    float value;                /* Last value set, clamped to the range */
+    int32_t shown;              /* Whole units in the readout */
     bool valid;
     char tick_labels[UI_DIAL_MAX_MAJOR_TICKS][8];
     const char *tick_label_ptrs[UI_DIAL_MAX_MAJOR_TICKS + 1];
@@ -60,10 +61,10 @@ void ui_dial_gauge_create(ui_dial_gauge_t *gauge, lv_obj_t *parent, int32_t size
 /** Set the caption shown under the readout (copied into the label). */
 void ui_dial_gauge_set_title(ui_dial_gauge_t *gauge, const char *title);
 
-/** Show a value. Outside the spec's range the needle stops at the end. */
-void ui_dial_gauge_set_value(ui_dial_gauge_t *gauge, int32_t value);
+/** Show a value. Outside the spec's range the pointer stops at the end. */
+void ui_dial_gauge_set_value(ui_dial_gauge_t *gauge, float value);
 
-/** Show the "no reading" state: needle parked at the low end, readout dashed. */
+/** Show the "no reading" state: pointer parked at the low end, readout dashed. */
 void ui_dial_gauge_set_no_data(ui_dial_gauge_t *gauge);
 
 /* Shared by the generated classes below; not useful on their own. */

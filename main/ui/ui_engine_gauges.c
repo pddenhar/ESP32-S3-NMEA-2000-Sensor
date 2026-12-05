@@ -35,6 +35,7 @@ static const ui_dial_spec_t s_engine_speed_spec = {
     .max = RPM_MAX,
     .units = N2K_RPM_UNITS,
     .major_ticks = 7,
+    .label_thousands = true,
     .warn_below = UI_DIAL_NO_WARN,
     .warn_above = RPM_WARN_ABOVE,
 };

@@ -8,6 +8,7 @@ set(srcs "main.c"
 if(CONFIG_APP_DISPLAY)
     list(APPEND srcs "ui/ui_main.c"
                      "ui/ui_menu.c"
+                     "ui/ui_gauge_frame.c"
                      "ui/ui_dial_gauge.c"
                      "ui/ui_engine_gauges.c"
                      "ui/ui_prefs.c"
@@ -34,7 +35,8 @@ if(CONFIG_N2K_RUDDER_LOCAL)
 endif()
 
 if(CONFIG_SCREEN_CAPTURE)
-    list(APPEND srcs "diag/screen_capture.c")
+    list(APPEND srcs "diag/screen_capture.c"
+                     "ui/ui_dev.c")
 endif()
 
 # REQUIRES stays unconditional: IDF expands component requirements before

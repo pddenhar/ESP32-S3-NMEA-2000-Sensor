@@ -10,9 +10,13 @@
  * double as the gauge accent colours so that green, amber and red mean the
  * same thing everywhere on the screen.
  *
- * Colours specific to one widget's meaning -- port and starboard, north, the
- * heading reference -- stay in that widget's source, since they are part of
- * what it is saying rather than part of the chrome.
+ * The panel shows 16-bit colour (RGB565), so every colour here sits on that
+ * grid -- red and blue multiples of 8, green of 4. Off the grid, a dark grey
+ * rounds to a tinted one. For the same reason nothing uses a gradient: LVGL
+ * does not dither, and a gentle gradient in 16 bits comes out as visible bands.
+ *
+ * How the gauges are drawn -- stroke widths, fonts, the pointer -- is in
+ * ui_gauge_frame.c, the one place that draws them.
  */
 /**
  * Text: the built-in Montserrat fonts carry ASCII (0x20-0x7F), the degree sign
@@ -22,16 +26,31 @@
  * dot are the easy ones to reach for by mistake; use a hyphen or the bullet.
  */
 
-#define UI_COLOR_SCREEN_BG lv_color_hex(0x11141A)
-#define UI_COLOR_PANEL_BG  lv_color_hex(0x1B1F25)
-#define UI_COLOR_BORDER    lv_color_hex(0x2E353E)
-#define UI_COLOR_FG        lv_color_hex(0xE8ECF0)
-#define UI_COLOR_DIM       lv_color_hex(0x8A939E)
-#define UI_COLOR_OK        lv_color_hex(0x30B050)
-#define UI_COLOR_WARN      lv_color_hex(0xE0A030)
-#define UI_COLOR_BAD       lv_color_hex(0xE03030)
+#define UI_COLOR_SCREEN_BG   lv_color_hex(0x101418)
+#define UI_COLOR_PANEL_BG    lv_color_hex(0x181C20) /* Header, drawers, cards, gauge tiles */
+#define UI_COLOR_BORDER      lv_color_hex(0x283038)
+#define UI_COLOR_FG          lv_color_hex(0xE8ECF0)
+#define UI_COLOR_DIM         lv_color_hex(0x788490)
+#define UI_COLOR_OK          lv_color_hex(0x30C468)
+#define UI_COLOR_WARN        lv_color_hex(0xF0A438)
+#define UI_COLOR_BAD         lv_color_hex(0xF04848)
+#define UI_COLOR_NAV_CHECKED lv_color_hex(0x283440) /* Selected header button */
 
-/* Needle of a gauge with no data: very dark grey, barely above the panel, so
- * a parked needle reads as "off" rather than as a reading -- a dim but visible
- * needle at a rudder's centre looks too much like a centred rudder. */
-#define UI_COLOR_NEEDLE_NO_DATA lv_color_hex(0x3A3F46)
+/* What a gauge is saying, rather than chrome. */
+#define UI_COLOR_PORT        UI_COLOR_BAD
+#define UI_COLOR_STBD        UI_COLOR_OK
+#define UI_COLOR_NORTH       UI_COLOR_BAD
+/* Magnetic and true get different colours as well as different words, so the
+ * reference can be told apart at a glance from across the cockpit. */
+#define UI_COLOR_MAGNETIC    UI_COLOR_WARN
+#define UI_COLOR_TRUE        lv_color_hex(0x58B0F8)
+
+/* Gauge scale. */
+#define UI_COLOR_SCALE_ARC   lv_color_hex(0x384048)
+#define UI_COLOR_TICK_MINOR  lv_color_hex(0x586470)
+#define UI_COLOR_TICK_LABEL  lv_color_hex(0xB0BCC8)
+
+/* Pointer of a gauge with no data: barely above the tile, so a parked pointer
+ * reads as "off" rather than as a reading -- a dim but visible pointer at a
+ * rudder's centre looks too much like a centred rudder. */
+#define UI_COLOR_NEEDLE_NO_DATA UI_COLOR_BORDER
