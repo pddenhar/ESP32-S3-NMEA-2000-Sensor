@@ -204,3 +204,4 @@ Design notes, internals and open items, one file per subsystem:
 
 * [Waveshare ESP32-S3-Touch-LCD-4.3 wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4.3)
 * [ttlappalainen/NMEA2000](https://github.com/ttlappalainen/NMEA2000), the NMEA 2000 library
+* [Waveshare ESP32-S3-RS485-CAN wiki](https://www.waveshare.com/wiki/ESP32-S3-RS485-CAN)
