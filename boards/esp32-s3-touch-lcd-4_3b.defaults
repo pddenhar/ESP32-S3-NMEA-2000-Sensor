@@ -17,6 +17,12 @@ CONFIG_N2K_CAN_RX_GPIO=16
 #   CONFIG_N2K_RUDDER_RS485_DE_GPIO=-1
 CONFIG_N2K_RUDDER_LOCAL=n
 
+# Autopilot page: Yacht Devices YDAP-04 on its default switch bank.
+CONFIG_APP_AUTOPILOT=y
+CONFIG_AUTOPILOT_YDAP04=y
+CONFIG_AUTOPILOT_DS_BANK=5
+CONFIG_AUTOPILOT_CALIBRATION=y
+
 # ---- PSRAM (8MB octal; frame buffers live here) -----------------------------
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_BOOT_INIT=y

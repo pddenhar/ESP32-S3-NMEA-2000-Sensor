@@ -138,4 +138,61 @@ menu "NMEA 2000 Device"
             instance listened for when it is received. 0 is a single or port
             rudder.
 
+    config APP_AUTOPILOT
+        bool "Autopilot control page"
+        depends on APP_DISPLAY
+        default n
+        help
+            Adds an Autopilot page, reached from the header, that shows what
+            the autopilot is doing and sends it commands over the bus:
+            engage, standby, course changes, settings and calibration.
+
+            Everything for it lives in main/autopilot and the ui_ap_* files;
+            with this off, none of it is compiled and the device sends nothing
+            an autopilot would act on.
+
+    menu "Autopilot"
+        depends on APP_AUTOPILOT
+
+        choice AUTOPILOT_MODEL
+            prompt "Autopilot model"
+            default AUTOPILOT_YDAP04
+
+            config AUTOPILOT_YDAP04
+                bool "Yacht Devices YDAP-04"
+                help
+                    Controlled through NMEA 2000 digital switching (PGN
+                    127502 to its switch bank) and configured with "YD:"
+                    commands written to its installation description.
+        endchoice
+
+        config AUTOPILOT_DS_BANK
+            int "Digital switching bank (YD:BANK)"
+            range 0 252
+            default 5
+            help
+                The switch bank the autopilot listens on and reports its mode
+                with. Must match the autopilot's YD:BANK setting; 5 is the
+                YDAP-04's factory default.
+
+        config AUTOPILOT_SWAP_ADJUST
+            bool "Swap the port and starboard course-change channels"
+            default n
+            help
+                The YDAP-04 user manual and installation manual disagree on
+                which of switches 5/6 (and 7/8) is +1 and which is -1. The
+                default follows the installation manual: 5 = +1, 6 = -1,
+                7 = +10, 8 = -10, where + turns to starboard. Turn this on if
+                the starboard buttons turn the boat to port.
+
+        config AUTOPILOT_CALIBRATION
+            bool "Calibration page"
+            default y
+            help
+                Adds a page that starts the autopilot's calibration steps
+                (CAL 1-4), the drive test and HOME. Leave it out on a panel
+                that crew who should not recalibrate the autopilot can reach.
+
+    endmenu
+
 endmenu

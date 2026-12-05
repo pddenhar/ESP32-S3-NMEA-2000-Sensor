@@ -8,6 +8,11 @@
 #include "ui_theme.h"
 #include "n2k_bridge.h"
 #include "n2k_channels.h"
+#include "sdkconfig.h"
+
+#if CONFIG_APP_AUTOPILOT
+#include "ui_autopilot.h"
+#endif
 
 /* How often the visible tiles are refreshed. The fastest sources -- a local
  * rudder sensor measures at ~100 Hz, the rapid-update PGNs arrive at 10 Hz --
@@ -53,6 +58,18 @@ static bool channel_is_displayable(n2k_channel_id_t id)
 
 static lv_obj_t *s_tile_area;
 static lv_obj_t *s_bus_status_label;
+static lv_obj_t *s_menu_button;
+
+#if CONFIG_APP_AUTOPILOT
+/* Header buttons that switch between the gauges and the autopilot page. */
+#define UI_NAV_HEIGHT 40
+#define UI_NAV_INSTRUMENTS_W 150
+#define UI_NAV_AUTOPILOT_W 230
+
+static lv_obj_t *s_nav_instruments;
+static lv_obj_t *s_nav_autopilot;
+static lv_obj_t *s_nav_autopilot_label;
+#endif
 
 static n2k_channel_id_t s_visible[UI_MAX_TILES];
 static lv_obj_t *s_tiles[UI_MAX_TILES];
@@ -176,6 +193,56 @@ static void menu_button_event_cb(lv_event_t *e)
     ui_menu_open();
 }
 
+#if CONFIG_APP_AUTOPILOT
+static void show_autopilot(bool autopilot)
+{
+    if (autopilot) {
+        lv_obj_add_state(s_nav_autopilot, LV_STATE_CHECKED);
+        lv_obj_remove_state(s_nav_instruments, LV_STATE_CHECKED);
+        lv_obj_add_flag(s_tile_area, LV_OBJ_FLAG_HIDDEN);
+        /* The gauge picker has nothing to pick on the autopilot page. */
+        lv_obj_add_flag(s_menu_button, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_state(s_nav_instruments, LV_STATE_CHECKED);
+        lv_obj_remove_state(s_nav_autopilot, LV_STATE_CHECKED);
+        lv_obj_remove_flag(s_tile_area, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(s_menu_button, LV_OBJ_FLAG_HIDDEN);
+    }
+    ui_autopilot_set_visible(autopilot);
+}
+
+static void nav_event_cb(lv_event_t *e)
+{
+    show_autopilot((bool)(intptr_t)lv_event_get_user_data(e));
+}
+
+static lv_obj_t *nav_button_create(lv_obj_t *header, const char *text, int32_t x, int32_t width,
+                                   bool autopilot, lv_obj_t **label_out)
+{
+    lv_obj_t *button = lv_button_create(header);
+    lv_obj_set_size(button, width, UI_NAV_HEIGHT);
+    lv_obj_align(button, LV_ALIGN_LEFT_MID, x, 0);
+    lv_obj_set_style_shadow_width(button, 0, 0);
+    lv_obj_set_style_radius(button, 6, 0);
+    lv_obj_set_style_bg_color(button, UI_COLOR_SCREEN_BG, 0);
+    lv_obj_set_style_bg_color(button, lv_color_hex(0x2E3A4A), LV_STATE_CHECKED);
+    lv_obj_set_style_border_width(button, 1, 0);
+    lv_obj_set_style_border_color(button, UI_COLOR_BORDER, 0);
+    lv_obj_set_style_border_color(button, UI_COLOR_FG, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(button, nav_event_cb, LV_EVENT_CLICKED, (void *)(intptr_t)autopilot);
+
+    lv_obj_t *label = lv_label_create(button);
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(label, UI_COLOR_FG, 0);
+    lv_label_set_text(label, text);
+    lv_obj_center(label);
+    if (label_out != NULL) {
+        *label_out = label;
+    }
+    return button;
+}
+#endif
+
 static void header_create(lv_obj_t *parent)
 {
     lv_obj_t *header = lv_obj_create(parent);
@@ -187,20 +254,30 @@ static void header_create(lv_obj_t *parent)
     lv_obj_set_style_radius(header, 0, 0);
     lv_obj_set_style_pad_hor(header, 16, 0);
 
-    lv_obj_t *menu_button = lv_label_create(header);
-    lv_label_set_text(menu_button, LV_SYMBOL_LIST);
-    lv_obj_set_style_text_color(menu_button, UI_COLOR_FG, 0);
-    lv_obj_align(menu_button, LV_ALIGN_LEFT_MID, 0, 0);
-    lv_obj_add_flag(menu_button, LV_OBJ_FLAG_CLICKABLE);
+    s_menu_button = lv_label_create(header);
+    lv_label_set_text(s_menu_button, LV_SYMBOL_LIST);
+    lv_obj_set_style_text_color(s_menu_button, UI_COLOR_FG, 0);
+    lv_obj_align(s_menu_button, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_add_flag(s_menu_button, LV_OBJ_FLAG_CLICKABLE);
     /* The glyph is small; the area that answers a thumb should not be. */
-    lv_obj_set_ext_click_area(menu_button, 20);
-    lv_obj_add_event_cb(menu_button, menu_button_event_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_ext_click_area(s_menu_button, 20);
+    lv_obj_add_event_cb(s_menu_button, menu_button_event_cb, LV_EVENT_CLICKED, NULL);
 
+#if CONFIG_APP_AUTOPILOT
+    /* In place of the title: the two pages, the autopilot one showing its
+     * mode so it can be seen from the gauges too. */
+    s_nav_instruments = nav_button_create(header, "Instruments", 36, UI_NAV_INSTRUMENTS_W,
+                                          false, NULL);
+    s_nav_autopilot = nav_button_create(header, "Autopilot", 36 + UI_NAV_INSTRUMENTS_W + 10,
+                                        UI_NAV_AUTOPILOT_W, true, &s_nav_autopilot_label);
+    lv_obj_add_state(s_nav_instruments, LV_STATE_CHECKED);
+#else
     lv_obj_t *title = lv_label_create(header);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(title, UI_COLOR_FG, 0);
     lv_label_set_text(title, "Sensor Bridge");
     lv_obj_align(title, LV_ALIGN_LEFT_MID, 36, 0);
+#endif
 
     s_bus_status_label = lv_label_create(header);
     lv_obj_set_style_text_font(s_bus_status_label, &lv_font_montserrat_14, 0);
@@ -238,6 +315,11 @@ void ui_main_create(void)
 
     header_create(screen);
     tile_area_create(screen);
+#if CONFIG_APP_AUTOPILOT
+    ui_autopilot_create(screen, UI_HEADER_HEIGHT,
+                        lv_display_get_vertical_resolution(NULL) - UI_HEADER_HEIGHT,
+                        s_nav_autopilot_label);
+#endif
 
     /* Created after the tile area so the drawer stacks above it. */
     ui_menu_create(screen, s_gauge_classes, UI_MAX_TILES, menu_apply_cb);

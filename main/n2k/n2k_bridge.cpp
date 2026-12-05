@@ -12,9 +12,15 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "n2k_module.h"
+
 extern "C" {
 #include "n2k_channels.h"
 }
+
+#if CONFIG_APP_AUTOPILOT
+#include "ap_bus.h"
+#endif
 
 static const char *TAG = "n2k";
 
@@ -57,7 +63,13 @@ static const char *TAG = "n2k";
  * address claims and ISO requests are answered promptly. */
 #define N2K_SERVICE_PERIOD_MS 5
 
+/* A bus module's work (string handling for the autopilot's configuration
+ * commands, a few tN2kMsg on the stack) runs in this task too. */
+#if CONFIG_APP_AUTOPILOT
+#define N2K_TASK_STACK_SIZE 6144
+#else
 #define N2K_TASK_STACK_SIZE 4096
+#endif
 #define N2K_TASK_PRIORITY 4
 /* Core 0: the LVGL port task is pinned to core 1 (CONFIG_LVGL_PORT_TASK_CORE). */
 #define N2K_TASK_CORE 0
@@ -102,6 +114,23 @@ static const unsigned long kReceiveMessages[] = {
 #endif
     0,
 };
+
+/* Optional features that talk to other devices (see n2k_module.h). Each is
+ * one line here and nothing else in this file; ends in NULL. */
+static const n2k_module_t *const kModules[] = {
+#if CONFIG_APP_AUTOPILOT
+    &ap_bus_module,
+#endif
+    nullptr,
+};
+
+/* The library keeps one extra transmit and one extra receive list per device,
+ * so the bridge's own lists and every module's are merged into these at
+ * start. Sized generously: overflowing only drops a PGN from the advertised
+ * list, which is logged, and does not stop it being sent or received. */
+#define N2K_MAX_LISTED_PGNS 24
+static unsigned long s_tx_pgns[N2K_MAX_LISTED_PGNS + 1];
+static unsigned long s_rx_pgns[N2K_MAX_LISTED_PGNS + 1];
 
 /* The library keeps the address-claim state protected, since it is only
  * meaningful to the code servicing the stack. This node does service the stack,
@@ -299,6 +328,16 @@ static void n2k_msg_handler(const tN2kMsg &msg)
     s_status.last_rx_us = now_us;
     portEXIT_CRITICAL(&s_state_lock);
 
+    bool consumed = false;
+    for (size_t i = 0; kModules[i] != nullptr; i++) {
+        if (kModules[i]->on_msg != nullptr && kModules[i]->on_msg(s_nmea2000, msg)) {
+            consumed = true;
+        }
+    }
+    if (consumed) {
+        return;
+    }
+
     switch (msg.PGN) {
 #if N2K_RX_RUDDER
     case 127245UL:
@@ -473,8 +512,49 @@ static void n2k_task(void *arg)
             kTransmitters[i].send();
         }
 
+        const int64_t now_us = esp_timer_get_time();
+        for (size_t i = 0; kModules[i] != nullptr; i++) {
+            if (kModules[i]->on_tick != nullptr) {
+                kModules[i]->on_tick(s_nmea2000, now_us);
+            }
+        }
+
         vTaskDelay(pdMS_TO_TICKS(N2K_SERVICE_PERIOD_MS));
     }
+}
+
+/* Appends one 0-terminated list to another, skipping duplicates. */
+static size_t pgn_list_append(unsigned long *dst, size_t count, const unsigned long *src)
+{
+    for (size_t i = 0; src != nullptr && src[i] != 0; i++) {
+        bool seen = false;
+        for (size_t j = 0; j < count; j++) {
+            if (dst[j] == src[i]) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) {
+            continue;
+        }
+        if (count >= N2K_MAX_LISTED_PGNS) {
+            ESP_LOGW(TAG, "PGN list full; %lu not advertised", src[i]);
+            continue;
+        }
+        dst[count++] = src[i];
+    }
+    dst[count] = 0;
+    return count;
+}
+
+/* The bridge's own list followed by every module's, into @p dst. */
+static const unsigned long *merge_pgn_lists(unsigned long *dst, const unsigned long *own, bool tx)
+{
+    size_t count = pgn_list_append(dst, 0, own);
+    for (size_t i = 0; kModules[i] != nullptr; i++) {
+        count = pgn_list_append(dst, count, tx ? kModules[i]->tx_pgns : kModules[i]->rx_pgns);
+    }
+    return dst;
 }
 
 extern "C" esp_err_t n2k_bridge_start(void)
@@ -501,8 +581,8 @@ extern "C" esp_err_t n2k_bridge_start(void)
      * because the library defaults to echoing to a stream we do not set up. */
     s_nmea2000.SetMode(tNMEA2000::N2km_NodeOnly, N2K_PREFERRED_ADDRESS);
     s_nmea2000.EnableForward(false);
-    s_nmea2000.ExtendTransmitMessages(kTransmitMessages);
-    s_nmea2000.ExtendReceiveMessages(kReceiveMessages);
+    s_nmea2000.ExtendTransmitMessages(merge_pgn_lists(s_tx_pgns, kTransmitMessages, true));
+    s_nmea2000.ExtendReceiveMessages(merge_pgn_lists(s_rx_pgns, kReceiveMessages, false));
 
     /* Node-only mode does not forward traffic anywhere, but received messages
      * still reach this handler -- that is how the bus data shown on screen and

@@ -15,6 +15,20 @@ if(CONFIG_APP_DISPLAY)
                      "ui/ui_heading_gauge.c")
 endif()
 
+# The autopilot page: protocol in autopilot/, screens in ui/ui_ap_*.
+if(CONFIG_APP_AUTOPILOT)
+    list(APPEND srcs "ui/ui_autopilot.c"
+                     "ui/ui_ap_button.c"
+                     "ui/ui_ap_settings.c")
+    if(CONFIG_AUTOPILOT_CALIBRATION)
+        list(APPEND srcs "ui/ui_ap_calibration.c")
+    endif()
+    if(CONFIG_AUTOPILOT_YDAP04)
+        list(APPEND srcs "autopilot/ap_ydap04.cpp"
+                         "autopilot/ap_ydap04_tables.c")
+    endif()
+endif()
+
 if(CONFIG_N2K_RUDDER_LOCAL)
     list(APPEND srcs "sensors/rudder_sensor.c")
 endif()
@@ -24,7 +38,7 @@ endif()
 # build the display component is therefore still compiled, but nothing calls
 # it and the linker leaves it out of the image.
 idf_component_register(SRCS ${srcs}
-                    INCLUDE_DIRS "." "ui" "sensors" "n2k"
+                    INCLUDE_DIRS "." "ui" "sensors" "n2k" "autopilot"
                     REQUIRES esp_driver_mcpwm esp_driver_gpio esp_timer esp_hw_support
                              nvs_flash
                              NMEA2000 NMEA2000_twai
