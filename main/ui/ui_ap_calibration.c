@@ -212,7 +212,7 @@ static lv_obj_t *text_create(lv_obj_t *parent, const char *prefix, const char *t
 static lv_obj_t *button_row_create(lv_obj_t *card)
 {
     lv_obj_t *row = lv_obj_create(card);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(row, false);
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(row, 0, 0);

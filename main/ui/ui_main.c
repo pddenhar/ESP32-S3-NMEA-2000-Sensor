@@ -199,14 +199,14 @@ static void show_autopilot(bool autopilot)
     if (autopilot) {
         lv_obj_add_state(s_nav_autopilot, LV_STATE_CHECKED);
         lv_obj_remove_state(s_nav_instruments, LV_STATE_CHECKED);
-        lv_obj_add_flag(s_tile_area, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_tile_area, true);
         /* The gauge picker has nothing to pick on the autopilot page. */
-        lv_obj_add_flag(s_menu_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_menu_button, true);
     } else {
         lv_obj_add_state(s_nav_instruments, LV_STATE_CHECKED);
         lv_obj_remove_state(s_nav_autopilot, LV_STATE_CHECKED);
-        lv_obj_remove_flag(s_tile_area, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(s_menu_button, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_tile_area, false);
+        lv_obj_set_hidden(s_menu_button, false);
     }
     ui_autopilot_set_visible(autopilot);
 }
@@ -248,7 +248,7 @@ static void header_create(lv_obj_t *parent)
     lv_obj_t *header = lv_obj_create(parent);
     lv_obj_set_size(header, LV_PCT(100), UI_HEADER_HEIGHT);
     lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_remove_flag(header, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(header, false);
     lv_obj_set_style_bg_color(header, UI_COLOR_PANEL_BG, 0);
     lv_obj_set_style_border_width(header, 0, 0);
     lv_obj_set_style_radius(header, 0, 0);
@@ -258,7 +258,7 @@ static void header_create(lv_obj_t *parent)
     lv_label_set_text(s_menu_button, LV_SYMBOL_LIST);
     lv_obj_set_style_text_color(s_menu_button, UI_COLOR_FG, 0);
     lv_obj_align(s_menu_button, LV_ALIGN_LEFT_MID, 0, 0);
-    lv_obj_add_flag(s_menu_button, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(s_menu_button, true);
     /* The glyph is small; the area that answers a thumb should not be. */
     lv_obj_set_ext_click_area(s_menu_button, 20);
     lv_obj_add_event_cb(s_menu_button, menu_button_event_cb, LV_EVENT_CLICKED, NULL);
@@ -297,7 +297,7 @@ static void tile_area_create(lv_obj_t *parent)
                     lv_display_get_horizontal_resolution(NULL),
                     lv_display_get_vertical_resolution(NULL) - UI_HEADER_HEIGHT);
     lv_obj_set_pos(s_tile_area, 0, UI_HEADER_HEIGHT);
-    lv_obj_remove_flag(s_tile_area, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(s_tile_area, false);
     lv_obj_set_style_bg_opa(s_tile_area, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_tile_area, 0, 0);
     lv_obj_set_style_pad_all(s_tile_area, 0, 0);
@@ -311,7 +311,7 @@ void ui_main_create(void)
     lv_obj_t *screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, UI_COLOR_SCREEN_BG, 0);
     lv_obj_set_style_pad_all(screen, 0, 0);
-    lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(screen, false);
 
     header_create(screen);
     tile_area_create(screen);

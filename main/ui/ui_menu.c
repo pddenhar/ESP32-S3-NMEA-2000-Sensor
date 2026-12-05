@@ -139,7 +139,7 @@ static void row_create(lv_obj_t *parent, n2k_channel_id_t id, const n2k_channel_
 {
     lv_obj_t *row = lv_obj_create(parent);
     lv_obj_set_size(row, LV_PCT(100), MENU_ROW_HEIGHT);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(row, false);
     lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_color(row, UI_COLOR_BORDER, 0);
     lv_obj_set_style_border_side(row, LV_BORDER_SIDE_BOTTOM, 0);
@@ -166,7 +166,7 @@ static void row_create(lv_obj_t *parent, n2k_channel_id_t id, const n2k_channel_
 
     lv_obj_t *dot = lv_obj_create(row);
     lv_obj_set_size(dot, LIVE_DOT_SIZE, LIVE_DOT_SIZE);
-    lv_obj_remove_flag(dot, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(dot, false);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(dot, 0, 0);
     lv_obj_set_style_bg_color(dot, UI_COLOR_BORDER, 0);
@@ -188,13 +188,13 @@ void ui_menu_create(lv_obj_t *parent,
     s_scrim = lv_obj_create(parent);
     lv_obj_set_size(s_scrim, LV_PCT(100), LV_PCT(100));
     lv_obj_set_pos(s_scrim, 0, 0);
-    lv_obj_remove_flag(s_scrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(s_scrim, false);
     lv_obj_set_style_bg_color(s_scrim, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_scrim, LV_OPA_50, 0);
     lv_obj_set_style_border_width(s_scrim, 0, 0);
     lv_obj_set_style_radius(s_scrim, 0, 0);
-    lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_clickable(s_scrim, true);
+    lv_obj_set_hidden(s_scrim, true);
     lv_obj_add_event_cb(s_scrim, scrim_event_cb, LV_EVENT_CLICKED, NULL);
 
     s_panel = lv_obj_create(parent);
@@ -206,7 +206,7 @@ void ui_menu_create(lv_obj_t *parent,
     lv_obj_set_style_border_side(s_panel, LV_BORDER_SIDE_RIGHT, 0);
     lv_obj_set_style_radius(s_panel, 0, 0);
     lv_obj_set_style_pad_all(s_panel, 16, 0);
-    lv_obj_add_flag(s_panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_panel, true);
     /* Laid out as a column -- title, list, footer -- so the list takes whatever
      * height is left instead of being told a number that has to be kept in step
      * with the panel's padding. */
@@ -215,7 +215,7 @@ void ui_menu_create(lv_obj_t *parent,
 
     lv_obj_t *title_row = lv_obj_create(s_panel);
     lv_obj_set_size(title_row, LV_PCT(100), 24);
-    lv_obj_remove_flag(title_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(title_row, false);
     lv_obj_set_style_bg_opa(title_row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(title_row, 0, 0);
     lv_obj_set_style_pad_all(title_row, 0, 0);
@@ -230,7 +230,7 @@ void ui_menu_create(lv_obj_t *parent,
     lv_label_set_text(close, LV_SYMBOL_CLOSE);
     lv_obj_set_style_text_color(close, UI_COLOR_DIM, 0);
     lv_obj_align(close, LV_ALIGN_RIGHT_MID, 0, 0);
-    lv_obj_add_flag(close, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(close, true);
     /* Generous touch target around a small glyph. */
     lv_obj_set_ext_click_area(close, 16);
     lv_obj_add_event_cb(close, close_button_event_cb, LV_EVENT_CLICKED, NULL);
@@ -274,8 +274,8 @@ void ui_menu_open(void)
     }
     s_is_open = true;
 
-    lv_obj_remove_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_flag(s_panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_scrim, false);
+    lv_obj_set_hidden(s_panel, false);
     /* Raise above whatever has been created since, so the drawer is never
      * drawn under a tile. */
     lv_obj_move_foreground(s_scrim);
@@ -301,8 +301,8 @@ static void close_anim_done_cb(lv_anim_t *anim)
     LV_UNUSED(anim);
     /* Hidden only once it is off screen: hiding first would make it vanish
      * rather than slide. */
-    lv_obj_add_flag(s_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_panel, true);
+    lv_obj_set_hidden(s_scrim, true);
 }
 
 void ui_menu_close(void)

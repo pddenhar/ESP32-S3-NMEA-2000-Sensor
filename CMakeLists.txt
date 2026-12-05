@@ -2,11 +2,14 @@ cmake_minimum_required(VERSION 3.22)
 
 # The NMEA2000 core library still declares cmake_minimum_required(VERSION 3.0),
 # which CMake 4 refuses outright. Raise the compatibility floor on its behalf.
+# 3.10 rather than the 3.5 CMake 4 insists on, because anything below 3.10
+# still draws a deprecation warning on every configure.
 # Both forms are needed: the cache entry covers this configure, and the
 # environment variable covers the separate `cmake -P` process that IDF spawns to
-# scan component requirements, which does not inherit our cache.
-set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "Floor for third-party CMakeLists")
-set(ENV{CMAKE_POLICY_VERSION_MINIMUM} 3.5)
+# scan component requirements, which does not inherit our cache. FORCE so that
+# existing build directories pick up a change to the value.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.10 CACHE STRING "Floor for third-party CMakeLists" FORCE)
+set(ENV{CMAKE_POLICY_VERSION_MINIMUM} 3.10)
 
 # Hardware board profile: one of boards/<name>.defaults. Pass it once per build
 # directory and it is remembered there:
@@ -29,6 +32,11 @@ message(STATUS "Board: ${BOARD} (config ${SDKCONFIG})")
 
 set(IDF_TARGET esp32s3)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+
+# Build only main and what it requires, not every component in ESP-IDF. Besides
+# a faster build, this keeps out the Wi-Fi and Bluetooth stacks, which this
+# project does not use and whose CMake files warn about each other.
+idf_build_set_property(MINIMAL_BUILD ON)
 project(nmea-2k-rudder)
 
 # Lock Target: Fail hard if target is not esp32s3

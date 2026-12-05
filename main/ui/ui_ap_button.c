@@ -64,7 +64,7 @@ static void press_reset(ap_button_t *b)
 {
     lv_anim_delete(b->fill, fill_width_cb);
     lv_obj_set_width(b->fill, 0);
-    lv_obj_add_flag(b->fill, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(b->fill, true);
     lv_obj_set_style_bg_color(b->fill, b->accent, 0);
     b->armed = false;
 }
@@ -122,7 +122,7 @@ static void button_event_cb(lv_event_t *e)
         }
         /* The bar starts filling on the touch itself: that is the feedback
          * that the press has been seen. */
-        lv_obj_remove_flag(b->fill, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(b->fill, false);
         lv_obj_set_style_bg_color(b->fill, b->accent, 0);
         lv_anim_t anim;
         lv_anim_init(&anim);
@@ -181,8 +181,8 @@ lv_obj_t *ui_ap_button_create(lv_obj_t *parent, const char *text, const char *ca
 
     lv_obj_t *button = lv_button_create(parent);
     lv_obj_set_user_data(button, b);
-    lv_obj_remove_flag(button, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(button, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_set_scrollable(button, false);
+    lv_obj_set_scroll_on_focus(button, false);
     lv_obj_set_style_pad_all(button, 0, 0);
     lv_obj_set_style_radius(button, BUTTON_RADIUS, 0);
     lv_obj_set_style_shadow_width(button, 0, 0);
@@ -198,16 +198,16 @@ lv_obj_t *ui_ap_button_create(lv_obj_t *parent, const char *text, const char *ca
     lv_obj_set_style_transform_height(button, 0, LV_STATE_PRESSED);
 
     b->fill = lv_obj_create(button);
-    lv_obj_add_flag(b->fill, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_remove_flag(b->fill, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_remove_flag(b->fill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_ignore_layout(b->fill, true);
+    lv_obj_set_clickable(b->fill, false);
+    lv_obj_set_scrollable(b->fill, false);
     lv_obj_set_pos(b->fill, 0, 0);
     lv_obj_set_size(b->fill, 0, LV_PCT(100));
     lv_obj_set_style_radius(b->fill, BUTTON_RADIUS, 0);
     lv_obj_set_style_border_width(b->fill, 0, 0);
     lv_obj_set_style_bg_color(b->fill, accent, 0);
     lv_obj_set_style_bg_opa(b->fill, LV_OPA_70, 0);
-    lv_obj_add_flag(b->fill, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(b->fill, true);
 
     b->label = lv_label_create(button);
     lv_obj_set_style_text_font(b->label, &lv_font_montserrat_16, 0);

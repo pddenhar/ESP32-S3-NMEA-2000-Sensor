@@ -27,6 +27,16 @@ which CMake 4 rejects. The root `CMakeLists.txt` raises
 entry and as an environment variable, because IDF's component-scan
 `cmake -P` process does not inherit the cache.
 
+## Minimal build
+
+The root `CMakeLists.txt` sets `MINIMAL_BUILD`, so only `main` and the
+components it requires (directly or indirectly) are built, not all of ESP-IDF.
+That keeps the Wi-Fi, Bluetooth, networking and filesystem stacks out of the
+build, and with them a set of CMake warnings they raise about each other.
+
+The flip side: a new ESP-IDF component used from `main` has to be added to
+`REQUIRES` in `main/CMakeLists.txt`, or its headers will not be found.
+
 ## Adding a board
 
 Copy the closest profile in `boards/` to `boards/<name>.defaults` and set its

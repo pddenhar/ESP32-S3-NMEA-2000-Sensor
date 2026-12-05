@@ -95,7 +95,7 @@ void ui_heading_gauge_create(ui_heading_gauge_t *gauge, lv_obj_t *parent, int32_
 
     gauge->cont = lv_obj_create(parent);
     lv_obj_set_size(gauge->cont, size, size);
-    lv_obj_remove_flag(gauge->cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(gauge->cont, false);
     lv_obj_set_style_bg_color(gauge->cont, COLOR_BG, 0);
     lv_obj_set_style_border_color(gauge->cont, lv_color_hex(0x2E353E), 0);
     lv_obj_set_style_border_width(gauge->cont, 2, 0);

@@ -15,10 +15,6 @@
 
 static const char *TAG = "rudder";
 
-/* Requested capture tick rate. The driver may not honour it exactly, so the
- * achieved rate is read back and all timing is derived from that instead. */
-#define RUDDER_CAP_RESOLUTION_HZ (80 * 1000 * 1000)
-
 /* How far past full-scale deflection a reading is still accepted. The sensor
  * can be driven slightly beyond its rated angle by rudder over-travel; the UI
  * clamps for display, so rejecting those outright would blank the gauge at
@@ -195,7 +191,11 @@ esp_err_t rudder_sensor_init(const rudder_sensor_config_t *config)
     const mcpwm_capture_timer_config_t timer_conf = {
         .group_id = ctx->cfg.mcpwm_group_id,
         .clk_src = MCPWM_CAPTURE_CLK_SRC_DEFAULT,
-        .resolution_hz = RUDDER_CAP_RESOLUTION_HZ,
+        /* 0: the clock's own rate. On the ESP32-S3 the capture timer always
+         * runs at the APB clock (80 MHz), and the driver warns about any
+         * other request. The achieved rate is read back below and all timing
+         * is derived from that. */
+        .resolution_hz = 0,
     };
     ret = mcpwm_new_capture_timer(&timer_conf, &ctx->cap_timer);
     if (ret != ESP_OK) {

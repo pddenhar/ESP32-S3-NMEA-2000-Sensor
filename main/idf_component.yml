@@ -15,3 +15,8 @@ dependencies:
   NMEA2000:
     git: https://github.com/ttlappalainen/NMEA2000.git
     version: master
+
+  # The UI uses the per-flag object setters (lv_obj_set_hidden() and friends)
+  # that LVGL 9.6 introduced in place of lv_obj_add_flag()/remove_flag(). The
+  # display component accepts anything from 8.3, so the floor is set here.
+  lvgl/lvgl: '^9.6.0'

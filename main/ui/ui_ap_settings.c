@@ -262,7 +262,7 @@ static void row_create(lv_obj_t *list, row_t *row)
 
     lv_obj_t *cont = lv_obj_create(list);
     lv_obj_set_size(cont, LV_PCT(100), ROW_HEIGHT);
-    lv_obj_remove_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(cont, false);
     lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_color(cont, UI_COLOR_BORDER, 0);
     lv_obj_set_style_border_side(cont, LV_BORDER_SIDE_BOTTOM, 0);
@@ -289,7 +289,7 @@ static void row_create(lv_obj_t *list, row_t *row)
     lv_obj_align(row->status, LV_ALIGN_RIGHT_MID, 0, 0);
 
     lv_obj_t *editor = lv_obj_create(cont);
-    lv_obj_remove_flag(editor, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(editor, false);
     lv_obj_set_size(editor, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_bg_opa(editor, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(editor, 0, 0);
@@ -321,7 +321,7 @@ static void row_create(lv_obj_t *list, row_t *row)
     row->btn_minus = small_button(editor, LV_SYMBOL_MINUS, minus_cb, row, SMALL_BUTTON_W);
 
     lv_obj_t *box = lv_obj_create(editor);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(box, false);
     lv_obj_set_size(box, VALUE_BOX_W, SMALL_BUTTON_H);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(box, 0, 0);
@@ -341,7 +341,7 @@ static void row_create(lv_obj_t *list, row_t *row)
 lv_obj_t *ui_ap_settings_create(lv_obj_t *parent)
 {
     lv_obj_t *top = lv_obj_create(parent);
-    lv_obj_remove_flag(top, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(top, false);
     lv_obj_set_size(top, LV_PCT(100), 48);
     lv_obj_set_pos(top, 0, 0);
     lv_obj_set_style_bg_opa(top, LV_OPA_TRANSP, 0);

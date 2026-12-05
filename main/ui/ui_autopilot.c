@@ -103,7 +103,7 @@ lv_color_t ui_ap_mode_color(ap_mode_t mode)
 lv_obj_t *ui_ap_panel_create(lv_obj_t *parent)
 {
     lv_obj_t *panel = lv_obj_create(parent);
-    lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(panel, false);
     lv_obj_set_style_bg_color(panel, UI_COLOR_PANEL_BG, 0);
     lv_obj_set_style_border_color(panel, UI_COLOR_BORDER, 0);
     lv_obj_set_style_border_width(panel, 1, 0);
@@ -212,10 +212,10 @@ static void tab_select(int tab)
     for (int i = 0; i < TAB_COUNT; i++) {
         if (i == tab) {
             lv_obj_add_state(s_tab_button[i], LV_STATE_CHECKED);
-            lv_obj_remove_flag(s_tab_page[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s_tab_page[i], false);
         } else {
             lv_obj_remove_state(s_tab_button[i], LV_STATE_CHECKED);
-            lv_obj_add_flag(s_tab_page[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s_tab_page[i], true);
         }
     }
     if (!s_tab_built[tab]) {
@@ -364,9 +364,9 @@ static void control_update(const ap_state_t *s)
         if (lv_obj_get_x(s_rudder_order) != x) {
             lv_obj_set_x(s_rudder_order, x);
         }
-        lv_obj_remove_flag(s_rudder_order, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_rudder_order, false);
     } else {
-        lv_obj_add_flag(s_rudder_order, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_rudder_order, true);
     }
 
     /* Alarm. */
@@ -382,9 +382,9 @@ static void control_update(const ap_state_t *s)
             snprintf(buf, sizeof(buf), LV_SYMBOL_WARNING " Alarm");
         }
         ui_ap_label_set(s_alarm_label, buf);
-        lv_obj_remove_flag(s_alarm_box, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_alarm_box, false);
     } else {
-        lv_obj_add_flag(s_alarm_box, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_alarm_box, true);
     }
 
     /* Feedback on the last command, from the autopilot's reply. */
@@ -474,7 +474,7 @@ static void control_create(lv_obj_t *page, int32_t content_w, int32_t content_h)
     lv_obj_set_style_pad_bottom(s_heading_value, 6, 0);
 
     lv_obj_t *rudder_row = lv_obj_create(left);
-    lv_obj_remove_flag(rudder_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(rudder_row, false);
     lv_obj_set_size(rudder_row, LV_PCT(100), 16);
     lv_obj_set_style_bg_opa(rudder_row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(rudder_row, 0, 0);
@@ -488,7 +488,7 @@ static void control_create(lv_obj_t *page, int32_t content_w, int32_t content_h)
     /* The bar and the order tick share a container so the tick can sit over
      * the bar at an x worked out from the angle. */
     lv_obj_t *bar_box = lv_obj_create(left);
-    lv_obj_remove_flag(bar_box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(bar_box, false);
     lv_obj_set_size(bar_box, RUDDER_BAR_WIDTH, 26);
     lv_obj_set_style_bg_opa(bar_box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(bar_box, 0, 0);
@@ -506,26 +506,26 @@ static void control_create(lv_obj_t *page, int32_t content_w, int32_t content_h)
     lv_obj_set_style_radius(s_rudder_bar, 3, LV_PART_INDICATOR);
 
     lv_obj_t *centre = lv_obj_create(bar_box);
-    lv_obj_remove_flag(centre, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(centre, false);
     lv_obj_set_size(centre, 2, 26);
     lv_obj_set_style_border_width(centre, 0, 0);
     lv_obj_set_style_bg_color(centre, UI_COLOR_DIM, 0);
     lv_obj_align(centre, LV_ALIGN_CENTER, 0, 0);
 
     s_rudder_order = lv_obj_create(bar_box);
-    lv_obj_remove_flag(s_rudder_order, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(s_rudder_order, false);
     lv_obj_set_size(s_rudder_order, 4, 26);
     lv_obj_set_style_border_width(s_rudder_order, 0, 0);
     lv_obj_set_style_radius(s_rudder_order, 1, 0);
     lv_obj_set_style_bg_color(s_rudder_order, UI_COLOR_WARN, 0);
     lv_obj_set_pos(s_rudder_order, RUDDER_BAR_WIDTH / 2 - 2, 0);
-    lv_obj_add_flag(s_rudder_order, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_rudder_order, true);
 
     lv_obj_t *legend = ui_ap_caption_create(left, "bar: rudder    amber: autopilot order");
     lv_obj_set_style_pad_bottom(legend, 6, 0);
 
     s_alarm_box = lv_obj_create(left);
-    lv_obj_remove_flag(s_alarm_box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(s_alarm_box, false);
     lv_obj_set_size(s_alarm_box, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(s_alarm_box, ALARM_BG, 0);
     lv_obj_set_style_border_color(s_alarm_box, UI_COLOR_BAD, 0);
@@ -538,7 +538,7 @@ static void control_create(lv_obj_t *page, int32_t content_w, int32_t content_h)
     lv_obj_set_style_text_font(s_alarm_label, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(s_alarm_label, UI_COLOR_FG, 0);
     lv_label_set_text(s_alarm_label, "");
-    lv_obj_add_flag(s_alarm_box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_alarm_box, true);
 
     s_feedback = lv_label_create(left);
     lv_obj_set_width(s_feedback, LV_PCT(100));
@@ -551,7 +551,7 @@ static void control_create(lv_obj_t *page, int32_t content_w, int32_t content_h)
 
     /* ---- Right: controls ---- */
     lv_obj_t *right = lv_obj_create(page);
-    lv_obj_remove_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(right, false);
     lv_obj_set_style_bg_opa(right, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(right, 0, 0);
     lv_obj_set_style_pad_all(right, 0, 0);
@@ -675,7 +675,7 @@ static void poll_cb(lv_timer_t *timer)
 #if CONFIG_AUTOPILOT_CALIBRATION
     ui_ap_calibration_poll(&s);
 #endif
-    if (!lv_obj_has_flag(s_view, LV_OBJ_FLAG_HIDDEN)) {
+    if (!lv_obj_is_hidden(s_view)) {
         control_update(&s);
     }
 }
@@ -707,13 +707,13 @@ static lv_obj_t *tab_page_create(lv_obj_t *parent, int32_t width, int32_t height
     lv_obj_t *page = lv_obj_create(parent);
     lv_obj_set_size(page, width, height);
     lv_obj_set_pos(page, 0, TOP_BAR_HEIGHT);
-    lv_obj_remove_flag(page, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(page, false);
     lv_obj_set_style_bg_opa(page, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(page, 0, 0);
     lv_obj_set_style_radius(page, 0, 0);
     lv_obj_set_style_pad_all(page, UI_AP_PAD, 0);
     lv_obj_set_style_pad_top(page, 0, 0);
-    lv_obj_add_flag(page, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(page, true);
     return page;
 }
 
@@ -725,7 +725,7 @@ void ui_autopilot_create(lv_obj_t *parent, int32_t y, int32_t height, lv_obj_t *
     s_view = lv_obj_create(parent);
     lv_obj_set_size(s_view, width, height);
     lv_obj_set_pos(s_view, 0, y);
-    lv_obj_remove_flag(s_view, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(s_view, false);
     lv_obj_set_style_bg_opa(s_view, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_view, 0, 0);
     lv_obj_set_style_radius(s_view, 0, 0);
@@ -763,7 +763,7 @@ void ui_autopilot_create(lv_obj_t *parent, int32_t y, int32_t height, lv_obj_t *
     s_tab_built[TAB_CONTROL] = true;
 
     tab_select(TAB_CONTROL);
-    lv_obj_add_flag(s_view, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_view, true);
 
     poll_cb(NULL);
     lv_timer_create(poll_cb, AP_POLL_MS, NULL);
@@ -775,12 +775,12 @@ void ui_autopilot_set_visible(bool visible)
         return;
     }
     if (visible) {
-        lv_obj_remove_flag(s_view, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_view, false);
         if (s_tab == TAB_SETTINGS) {
             ui_ap_settings_shown();
         }
         poll_cb(NULL);
     } else {
-        lv_obj_add_flag(s_view, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s_view, true);
     }
 }

@@ -95,7 +95,7 @@ void ui_dial_gauge_create(ui_dial_gauge_t *gauge, lv_obj_t *parent, int32_t size
 
     gauge->cont = lv_obj_create(parent);
     lv_obj_set_size(gauge->cont, size, size);
-    lv_obj_remove_flag(gauge->cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(gauge->cont, false);
     lv_obj_set_style_bg_color(gauge->cont, UI_COLOR_PANEL_BG, 0);
     lv_obj_set_style_border_color(gauge->cont, UI_COLOR_BORDER, 0);
     lv_obj_set_style_border_width(gauge->cont, 2, 0);
